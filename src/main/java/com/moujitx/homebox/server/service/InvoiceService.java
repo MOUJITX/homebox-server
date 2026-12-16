@@ -358,18 +358,20 @@ public class InvoiceService {
     private void generateAndSavePreview(Invoice invoice) {
         try {
             FileRecord file = invoice.getFile();
-            String contentType = file.getContentType();
-            if (contentType == null)
+            if (file == null) {
                 return;
+            }
+
+            boolean isPdf = isPdfFile(file);
+            boolean isOfd = isOfdFile(file);
+            if (!isPdf && !isOfd) {
+                return;
+            }
 
             byte[] content = fileService.loadFileContent(file);
-            String previewImage = null;
-
-            if (contentType.contains("pdf")) {
-                previewImage = invoiceParseService.renderPdfPreview(content);
-            } else if (contentType.contains("ofd")) {
-                previewImage = invoiceParseService.renderOfdPreview(content);
-            }
+            String previewImage = isPdf
+                    ? invoiceParseService.renderPdfPreview(content)
+                    : invoiceParseService.renderOfdPreview(content);
 
             if (previewImage != null) {
                 invoice.setPreviewImage(previewImage);
@@ -383,21 +385,33 @@ public class InvoiceService {
 
     /**
      * Stored previews are regenerated when they were rendered by an older preview version. This
-     * also covers invoices whose preview was rendered before the bundled CJK fallback font was
-     * added: those previews miss all Chinese text when the server host has no CJK fonts installed.
+     * covers invoices whose preview was rendered before bundled CJK fallback fonts or rendering
+     * fixes were introduced.
      */
     private boolean needsPreviewRegeneration(Invoice invoice) {
         FileRecord file = invoice.getFile();
-        if (file == null) {
-            return false;
-        }
-        String contentType = file.getContentType();
-        boolean previewSupported = contentType != null
-                && (contentType.contains("pdf") || contentType.contains("ofd"));
-        if (!previewSupported) {
+        if (file == null || (!isPdfFile(file) && !isOfdFile(file))) {
             return false;
         }
         Integer version = invoice.getPreviewVersion();
         return invoice.getPreviewImage() == null || version == null || version < PREVIEW_VERSION;
+    }
+
+    private static boolean isPdfFile(FileRecord file) {
+        String contentType = file.getContentType();
+        if (contentType != null && contentType.toLowerCase().contains("pdf")) {
+            return true;
+        }
+        String filename = file.getOriginalFilename();
+        return filename != null && filename.toLowerCase().endsWith(".pdf");
+    }
+
+    private static boolean isOfdFile(FileRecord file) {
+        String contentType = file.getContentType();
+        if (contentType != null && contentType.toLowerCase().contains("ofd")) {
+            return true;
+        }
+        String filename = file.getOriginalFilename();
+        return filename != null && filename.toLowerCase().endsWith(".ofd");
     }
 }
