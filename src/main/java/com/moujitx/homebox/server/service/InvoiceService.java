@@ -45,7 +45,7 @@ import java.util.stream.Collectors;
 public class InvoiceService {
 
     /** Version of the server side preview renderer. Bump it to regenerate stored previews. */
-    private static final int PREVIEW_VERSION = 1;
+    private static final int PREVIEW_VERSION = 2;
 
     private final InvoiceRepository invoiceRepository;
     private final InvoiceAttachmentRepository attachmentRepository;

@@ -25,13 +25,28 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Base64;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import org.ofdrw.converter.ImageMaker;
+import org.ofdrw.converter.AWTMaker;
+import org.ofdrw.converter.canvas.CanvasImageMaker;
+import org.ofdrw.core.annotation.pageannot.Annot;
+import org.ofdrw.core.basicStructure.pageObj.layer.CT_Layer;
+import org.ofdrw.core.basicStructure.pageObj.layer.PageBlockType;
+import org.ofdrw.core.basicStructure.pageObj.layer.block.CT_PageBlock;
+import org.ofdrw.core.basicStructure.pageObj.layer.block.CompositeObject;
+import org.ofdrw.core.basicType.ST_Array;
+import org.ofdrw.core.basicType.ST_Box;
+import org.ofdrw.core.compositeObj.CT_VectorG;
 import org.ofdrw.reader.ContentExtractor;
 import org.ofdrw.reader.OFDReader;
+import org.ofdrw.reader.PageInfo;
+import org.ofdrw.reader.ResourceManage;
+import org.ofdrw.reader.model.AnnotionEntity;
 
 @Service
 @RequiredArgsConstructor
@@ -205,7 +220,8 @@ public class InvoiceParseService {
 
     private String renderOfdPreview(OFDReader reader) {
         try {
-            ImageMaker maker = new ImageMaker(reader, 6);
+            normalizeCompositeObjects(reader);
+            CanvasImageMaker maker = new CompositeFixedCanvasImageMaker(reader, 6);
             BufferedImage image = maker.makePage(0);
             String base64 = imageToBase64(image);
             image.flush();
@@ -213,6 +229,108 @@ public class InvoiceParseService {
         } catch (Exception e) {
             log.warn("Failed to render OFD preview image", e);
             return null;
+        }
+    }
+
+    /**
+     * Workaround for ofdrw 2.5.3 {@code AWTMaker.writeComposite}, which reads a
+     * {@link CompositeObject}'s {@code Boundary} but never translates the child content by
+     * {@code (TopLeftX, TopLeftY)}. Folding the boundary origin into {@code CTM} restores the
+     * OFD-specified placement without mutating the source file on disk.
+     */
+    private static void normalizeCompositeObjects(OFDReader reader) {
+        Set<org.dom4j.Element> visited = Collections.newSetFromMap(new IdentityHashMap<>());
+
+        List<PageInfo> pages = reader.getPageList();
+        if (pages != null) {
+            for (PageInfo pageInfo : pages) {
+                if (pageInfo == null) {
+                    continue;
+                }
+                for (CT_Layer layer : pageInfo.getAllLayer()) {
+                    normalizeCompositeBlock(layer, visited);
+                }
+            }
+        }
+
+        ResourceManage resMgt = reader.getResMgt();
+        if (resMgt != null) {
+            List<CT_VectorG> vectorGs = resMgt.getCompositeGraphicUnits();
+            if (vectorGs != null) {
+                for (CT_VectorG vectorG : vectorGs) {
+                    if (vectorG != null) {
+                        normalizeCompositeBlock(vectorG.getContent(), visited);
+                    }
+                }
+            }
+        }
+
+        List<AnnotionEntity> annotations = reader.getAnnotationEntities();
+        if (annotations != null) {
+            for (AnnotionEntity entity : annotations) {
+                if (entity == null || entity.getAnnots() == null) {
+                    continue;
+                }
+                for (Annot annot : entity.getAnnots()) {
+                    if (annot != null) {
+                        normalizeCompositeBlock(annot.getAppearance(), visited);
+                    }
+                }
+            }
+        }
+    }
+
+    private static void normalizeCompositeBlock(CT_PageBlock block, Set<org.dom4j.Element> visited) {
+        if (block == null || !visited.add(block.getProxy())) {
+            return;
+        }
+        List<PageBlockType> units = block.getPageBlocks();
+        if (units == null) {
+            return;
+        }
+        for (PageBlockType unit : units) {
+            if (unit instanceof CompositeObject comp) {
+                applyCompositeBoundaryToCtm(comp, visited);
+            } else if (unit instanceof CT_PageBlock childBlock) {
+                normalizeCompositeBlock(childBlock, visited);
+            }
+        }
+    }
+
+    private static void applyCompositeBoundaryToCtm(CompositeObject comp, Set<org.dom4j.Element> visited) {
+        if (!visited.add(comp.getProxy())) {
+            return;
+        }
+        ST_Box boundary = comp.getBoundary();
+        if (boundary == null) {
+            return;
+        }
+        double bx = boundary.getTopLeftX() != null ? boundary.getTopLeftX() : 0.0;
+        double by = boundary.getTopLeftY() != null ? boundary.getTopLeftY() : 0.0;
+        if (bx == 0.0 && by == 0.0) {
+            return;
+        }
+        ST_Array ctm = comp.getCTM();
+        if (ctm == null) {
+            comp.setCTM(new ST_Array(1, 0, 0, 1, bx, by));
+            return;
+        }
+        Double[] v = ctm.toDouble();
+        if (v != null && v.length >= 6) {
+            comp.setCTM(new ST_Array(v[0], v[1], v[2], v[3], v[4] + bx, v[5] + by));
+        }
+    }
+
+    private static final class CompositeFixedCanvasImageMaker extends CanvasImageMaker {
+
+        private CompositeFixedCanvasImageMaker(OFDReader reader, double ppm) {
+            super(reader, ppm);
+        }
+
+        @Override
+        protected AWTMaker createStampMaker(OFDReader stampReader, double ppm) {
+            normalizeCompositeObjects(stampReader);
+            return new CompositeFixedCanvasImageMaker(stampReader, ppm);
         }
     }
 
