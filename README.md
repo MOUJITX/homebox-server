@@ -129,6 +129,7 @@ The root user must change their password on first login (`forceChangePassword: t
 - `GET/POST /api/good-brands` — list/create good brands
 - `GET/PUT/DELETE /api/good-brands/{id}` — get/update/delete good brand
 - `GET /api/system-config?group={group}` — get system config by group
+- `GET /api/system-config/version` — get backend build version
 - `PUT /api/system-config/{group}` — update system config group
 - `POST /api/system-config/test/qiniu` — test Qiniu OSS connection
 - `POST /api/system-config/test/ai` — test AI model connection

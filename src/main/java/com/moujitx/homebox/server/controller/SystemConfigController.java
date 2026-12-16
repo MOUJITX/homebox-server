@@ -1,6 +1,7 @@
 package com.moujitx.homebox.server.controller;
 
 import com.moujitx.homebox.server.dto.response.SystemConfigGroupResponse;
+import com.moujitx.homebox.server.dto.response.SystemVersionResponse;
 import com.moujitx.homebox.server.dto.response.TestConnectionResponse;
 import com.moujitx.homebox.server.service.AiService;
 import com.moujitx.homebox.server.service.DoubanService;
@@ -10,6 +11,8 @@ import com.moujitx.homebox.server.service.OidcService;
 import com.moujitx.homebox.server.service.QiniuStorageStrategy;
 import com.moujitx.homebox.server.service.SystemConfigService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.info.BuildProperties;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -26,10 +29,24 @@ public class SystemConfigController {
     private final EsClientProvider esClientProvider;
     private final DoubanService doubanService;
     private final OidcService oidcService;
+    private final ObjectProvider<BuildProperties> buildPropertiesProvider;
 
     @GetMapping
     public ResponseEntity<SystemConfigGroupResponse> getByGroup(@RequestParam String group) {
         return ResponseEntity.ok(systemConfigService.getByGroup(group));
+    }
+
+    @GetMapping("/version")
+    public ResponseEntity<SystemVersionResponse> getVersion() {
+        BuildProperties buildProperties = buildPropertiesProvider.getIfAvailable();
+        String version = buildProperties != null ? buildProperties.getVersion() : null;
+        if (version == null || version.isBlank()) {
+            version = getClass().getPackage().getImplementationVersion();
+        }
+        if (version == null || version.isBlank()) {
+            version = "dev";
+        }
+        return ResponseEntity.ok(new SystemVersionResponse(version));
     }
 
     @PutMapping("/{group}")

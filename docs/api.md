@@ -2095,6 +2095,19 @@ When the body is omitted or `oidc.issuer` is blank, the saved config is used (re
 
 ---
 
+### GET /api/system-config/version
+
+Get the current backend server build version.
+
+**Response (200):**
+```json
+{
+  "version": "0.9.5"
+}
+```
+
+---
+
 ---
 
 ## Search Endpoints
