@@ -82,6 +82,15 @@ public class TripController {
         return ResponseEntity.noContent().build();
     }
 
+    @GetMapping("/summary")
+    public ResponseEntity<TripSummaryResponse> getSummary(
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) TripType tripType,
+            @RequestParam(required = false) String passengerName,
+            @RequestParam(required = false) Integer year) {
+        return ResponseEntity.ok(tripService.getSummary(search, tripType, passengerName, year));
+    }
+
     @GetMapping("/suggestions")
     public ResponseEntity<TripSuggestionsResponse> getSuggestions(
             @RequestParam(required = false) TripType tripType) {

@@ -40,6 +40,9 @@ public class InvoiceResponse {
     @Setter
     private List<BoundDocumentResponse> documents = new ArrayList<>();
 
+    @Setter
+    private List<BoundTripResponse> trips = new ArrayList<>();
+
     public InvoiceResponse(Long id, String invoiceNumber, LocalDate invoiceDate,
                            InvoiceType invoiceType, InvoiceStatus invoiceStatus,
                            String sellerName, String buyerName,

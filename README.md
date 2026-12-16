@@ -207,6 +207,7 @@ The root user must change their password on first login (`forceChangePassword: t
 - `GET /api/search` — full-text search with pagination
 - `GET /api/search/status` — check search availability
 - `GET/POST /api/trips` — list/create trip records with filtering
+- `GET /api/trips/summary` — aggregate trip count, counts by type, and total spending
 - `GET/PUT/DELETE /api/trips/{id}` — get/update/delete trip record
 - `POST /api/trips/parse` / `POST /api/trips/parse-text` / `POST /api/trips/parse-invoice/{invoiceId}` — parse OFD (XBRL) / PDF / text / invoice into trip data
 - `GET /api/trips/suggestions` / `GET /api/trips/passenger-names` — autocomplete suggestions

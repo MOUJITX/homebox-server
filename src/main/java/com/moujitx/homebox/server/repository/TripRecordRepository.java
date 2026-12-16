@@ -55,4 +55,32 @@ public interface TripRecordRepository extends JpaRepository<TripRecord, Long> {
 
     @Query("SELECT DISTINCT t.passengerName, t.passengerIdNo FROM TripRecord t WHERE t.passengerName IS NOT NULL AND t.passengerName <> '' ORDER BY t.passengerName")
     List<Object[]> findDistinctPassengers();
+
+    @Query("SELECT t.extraData FROM TripRecord t WHERE t.tripType = com.moujitx.homebox.server.enums.TripType.TRAIN AND t.extraData IS NOT NULL AND t.extraData <> ''")
+    List<String> findTrainExtraDataList();
+
+    @Query("""
+            SELECT t.tripType, COUNT(t), COALESCE(SUM(t.price), 0) FROM TripRecord t
+            WHERE (:tripType IS NULL OR t.tripType = :tripType)
+              AND (:passengerName IS NULL OR :passengerName = '' OR t.passengerName = :passengerName)
+              AND (:startTime IS NULL OR t.departureTime >= :startTime)
+              AND (:endTime IS NULL OR t.departureTime < :endTime)
+              AND (:search IS NULL OR :search = ''
+                   OR LOWER(t.departurePlace) LIKE LOWER(CONCAT('%', :search, '%'))
+                   OR LOWER(t.arrivalPlace) LIKE LOWER(CONCAT('%', :search, '%'))
+                   OR LOWER(COALESCE(t.departureCode, '')) LIKE LOWER(CONCAT('%', :search, '%'))
+                   OR LOWER(COALESCE(t.arrivalCode, '')) LIKE LOWER(CONCAT('%', :search, '%'))
+                   OR LOWER(COALESCE(t.carrierNumber, '')) LIKE LOWER(CONCAT('%', :search, '%'))
+                   OR LOWER(COALESCE(t.carrierName, '')) LIKE LOWER(CONCAT('%', :search, '%'))
+                   OR LOWER(COALESCE(t.passengerName, '')) LIKE LOWER(CONCAT('%', :search, '%'))
+                   OR LOWER(COALESCE(t.ticketNumber, '')) LIKE LOWER(CONCAT('%', :search, '%'))
+                   OR LOWER(COALESCE(t.remark, '')) LIKE LOWER(CONCAT('%', :search, '%')))
+            GROUP BY t.tripType
+            """)
+    List<Object[]> summarizeWithFilters(
+            @Param("search") String search,
+            @Param("tripType") TripType tripType,
+            @Param("passengerName") String passengerName,
+            @Param("startTime") LocalDateTime startTime,
+            @Param("endTime") LocalDateTime endTime);
 }

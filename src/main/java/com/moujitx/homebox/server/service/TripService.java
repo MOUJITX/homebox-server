@@ -30,6 +30,36 @@ public class TripService {
     private final TripAttachmentRepository attachmentRepository;
     private final TripInvoiceRepository tripInvoiceRepository;
     private final InvoiceRepository invoiceRepository;
+    private final tools.jackson.databind.ObjectMapper objectMapper;
+
+    @Transactional(readOnly = true)
+    public TripSummaryResponse getSummary(
+            String search,
+            TripType tripType,
+            String passengerName,
+            Integer year) {
+        String searchParam = StringUtil.normalizeSearch(search);
+        LocalDateTime startTime = year != null ? LocalDateTime.of(year, 1, 1, 0, 0) : null;
+        LocalDateTime endTime = year != null ? LocalDateTime.of(year + 1, 1, 1, 0, 0) : null;
+
+        long trainCount = 0;
+        long flightCount = 0;
+        long otherCount = 0;
+        java.math.BigDecimal totalPrice = java.math.BigDecimal.ZERO;
+
+        for (Object[] row : tripRepository.summarizeWithFilters(searchParam, tripType, passengerName, startTime, endTime)) {
+            TripType type = (TripType) row[0];
+            long cnt = ((Number) row[1]).longValue();
+            java.math.BigDecimal sum = row[2] instanceof java.math.BigDecimal bd
+                    ? bd
+                    : new java.math.BigDecimal(String.valueOf(row[2]));
+            if (type == TripType.TRAIN) trainCount = cnt;
+            else if (type == TripType.FLIGHT) flightCount = cnt;
+            else otherCount = cnt;
+            totalPrice = totalPrice.add(sum);
+        }
+        return new TripSummaryResponse(trainCount + flightCount + otherCount, trainCount, flightCount, otherCount, totalPrice);
+    }
 
     @Transactional(readOnly = true)
     public Page<TripResponse> getTrips(
@@ -195,7 +225,20 @@ public class TripService {
 
         List<String> carriers = tripRepository.findDistinctCarrierNames(tripType);
 
-        return new TripSuggestionsResponse(places, passengers, carriers);
+        Set<String> checkingSet = new LinkedHashSet<>();
+        for (String extraJson : tripRepository.findTrainExtraDataList()) {
+            try {
+                @SuppressWarnings("unchecked")
+                Map<String, Object> map = objectMapper.readValue(extraJson, Map.class);
+                Object checking = map.get("checking");
+                if (checking != null && !String.valueOf(checking).isBlank()) {
+                    checkingSet.add(String.valueOf(checking).trim());
+                }
+            } catch (Exception ignored) {
+            }
+        }
+
+        return new TripSuggestionsResponse(places, passengers, carriers, new ArrayList<>(checkingSet));
     }
 
     @Transactional(readOnly = true)

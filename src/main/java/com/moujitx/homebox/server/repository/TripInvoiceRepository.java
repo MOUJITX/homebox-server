@@ -15,6 +15,8 @@ public interface TripInvoiceRepository extends JpaRepository<TripInvoice, Long> 
 
     List<TripInvoice> findByInvoiceId(Long invoiceId);
 
+    List<TripInvoice> findByInvoiceIdIn(List<Long> invoiceIds);
+
     boolean existsByTripIdAndInvoiceId(Long tripId, Long invoiceId);
 
     Optional<TripInvoice> findByTripIdAndInvoiceId(Long tripId, Long invoiceId);

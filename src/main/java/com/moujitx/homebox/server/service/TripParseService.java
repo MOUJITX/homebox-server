@@ -171,7 +171,14 @@ public class TripParseService {
 
         Map<String, Object> extra = new LinkedHashMap<>();
         if (carriage != null) {
-            extra.put("carNumber", carriage);
+            extra.put("carNumber", carriage.replace("车", ""));
+        }
+        if (seat != null) {
+            extra.put("seatNo", seat.replace("号", ""));
+        }
+        String eTicketNo = getTagText(doc, "ETicketNumber");
+        if (eTicketNo != null) {
+            extra.put("ticketBlackNumber", eTicketNo);
         }
         String invoiceNo = getTagText(doc, "ElectronicInvoiceRailwayETicketNumber");
         if (invoiceNo != null) {

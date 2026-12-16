@@ -5,7 +5,8 @@ import java.util.List;
 public record TripSuggestionsResponse(
         List<PlaceSuggestion> places,
         List<PassengerSuggestion> passengers,
-        List<String> carriers
+        List<String> carriers,
+        List<String> checkings
 ) {
     public record PlaceSuggestion(String name, String code) {
     }
