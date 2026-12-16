@@ -206,5 +206,13 @@ The root user must change their password on first login (`forceChangePassword: t
 - `GET/PUT/DELETE /api/platforms/{id}` — get/update/delete platform
 - `GET /api/search` — full-text search with pagination
 - `GET /api/search/status` — check search availability
+- `GET/POST /api/trips` — list/create trip records with filtering
+- `GET/PUT/DELETE /api/trips/{id}` — get/update/delete trip record
+- `POST /api/trips/parse` / `POST /api/trips/parse-text` / `POST /api/trips/parse-invoice/{invoiceId}` — parse OFD (XBRL) / PDF / text / invoice into trip data
+- `GET /api/trips/suggestions` / `GET /api/trips/passenger-names` — autocomplete suggestions
+- `GET/POST/PUT/DELETE /api/trips/{tripId}/pictures` — manage trip pictures
+- `GET/POST/PUT/DELETE /api/trips/{tripId}/attachments` — manage trip attachments
+- `GET/POST/DELETE /api/trips/{tripId}/invoices` — bind/unbind trip invoices
+- `GET/POST/PUT/DELETE /api/ticket-templates` — manage built-in and custom ticket templates (duplicate, set default, background image)
 
 See [docs/api.md](docs/api.md) for full API documentation.

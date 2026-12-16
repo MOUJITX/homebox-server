@@ -3,6 +3,7 @@ package com.moujitx.homebox.server.service;
 import tools.jackson.databind.ObjectMapper;
 import com.moujitx.homebox.server.dto.response.InvoiceParseResponse;
 import com.moujitx.homebox.server.dto.response.TestConnectionResponse;
+import com.moujitx.homebox.server.dto.response.TripParseResponse;
 import com.moujitx.homebox.server.dto.response.VisitRecordParseResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.Logger;
@@ -252,6 +253,92 @@ public class AiService {
         } catch (Exception e) {
             log.error("AI visit record extraction failed", e);
             return null;
+        }
+    }
+
+    private static final String TRIP_RECORD_PROMPT = """
+            你是一个行程车票/登机牌信息提取助手。请从给定的文本中提取出行行程信息，并以JSON格式返回。
+
+            字段说明：
+            - tripType: 行程类型，取值为 TRAIN（火车/高铁/动车）、FLIGHT（飞机/航班）、OTHER（其他）
+            - departurePlace: 出发站或出发城市/机场名称（铁路不要带末尾的“站”字）
+            - departureCode: 出发地拼音或机场三字码（如 Wenling、PEK、HGH），未知则 null
+            - arrivalPlace: 到达站或到达城市/机场名称（铁路不要带末尾的“站”字）
+            - arrivalCode: 到达地拼音或机场三字码，未知则 null
+            - departureTime: 出发时间，ISO 格式 yyyy-MM-ddTHH:mm:ss（例如 2026-10-07T21:04:00）
+            - arrivalTime: 到达时间，ISO 格式 yyyy-MM-ddTHH:mm:ss，未知则 null
+            - carrierNumber: 车次或航班号（如 G9314、MF8258）
+            - carrierName: 承运人/航空公司名称（如 厦门航空、中国铁路）
+            - seatClass: 席别或舱位（如 二等座、经济舱）
+            - seatNumber: 车厢与座位号（如 02车16F号、12A）
+            - passengerName: 乘车人或旅客姓名
+            - passengerIdNo: 身份证或证件号码
+            - price: 票价（数字，不含货币符号）
+            - ticketNumber: 电子客票号或票号
+            - remark: 备注（如签注、退改签说明等）
+
+            要求：
+            1. 仅返回JSON对象，不要包含其他文字说明或markdown代码块标记
+            2. 无法提取的字段设为 null
+            """;
+
+    public TripParseResponse extractTripInfo(String text) {
+        Map<String, String> activeModel = resolveActiveModel();
+        if (activeModel == null) {
+            log.warn("No active AI model configured, skipping AI trip extraction");
+            return new TripParseResponse();
+        }
+
+        String apiUrl = activeModel.get("apiUrl");
+        String apiKey = activeModel.get("apiKey");
+        String model = activeModel.get("model");
+        if (apiUrl == null || apiUrl.isBlank()) {
+            return new TripParseResponse();
+        }
+
+        String endpoint = apiUrl;
+        if (!endpoint.endsWith("/chat/completions")) {
+            endpoint = endpoint.replaceAll("/+$", "") + "/chat/completions";
+        }
+
+        try {
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            headers.setBearerAuth(apiKey);
+
+            Map<String, Object> body = Map.of(
+                    "model", model,
+                    "messages", List.of(
+                            Map.of("role", "system", "content", TRIP_RECORD_PROMPT),
+                            Map.of("role", "user", "content", text)),
+                    "temperature", 0.1);
+
+            HttpEntity<Map<String, Object>> request = new HttpEntity<>(body, headers);
+            @SuppressWarnings("unchecked")
+            Map<String, Object> response = restTemplate.postForObject(endpoint, request, Map.class);
+            if (response == null || !response.containsKey("choices")) {
+                return new TripParseResponse();
+            }
+            @SuppressWarnings("unchecked")
+            List<Map<String, Object>> choices = (List<Map<String, Object>>) response.get("choices");
+            if (choices.isEmpty()) {
+                return new TripParseResponse();
+            }
+            @SuppressWarnings("unchecked")
+            Map<String, Object> message = (Map<String, Object>) choices.get(0).get("message");
+            String content = (String) message.get("content");
+            if (content == null || content.isBlank()) {
+                return new TripParseResponse();
+            }
+            content = content.strip();
+            if (content.startsWith("```")) {
+                content = content.replaceFirst("```(?:json)?\\s*", "");
+                content = content.replaceFirst("\\s*```$", "");
+            }
+            return objectMapper.readValue(content, TripParseResponse.class);
+        } catch (Exception e) {
+            log.error("AI trip extraction failed", e);
+            return new TripParseResponse();
         }
     }
 

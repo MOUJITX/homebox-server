@@ -4,11 +4,14 @@ import com.moujitx.homebox.server.entity.DocumentCategory;
 import com.moujitx.homebox.server.entity.BookCategory;
 import com.moujitx.homebox.server.entity.Role;
 import com.moujitx.homebox.server.entity.SystemConfig;
+import com.moujitx.homebox.server.entity.TicketTemplate;
 import com.moujitx.homebox.server.entity.User;
+import com.moujitx.homebox.server.enums.TripType;
 import com.moujitx.homebox.server.repository.BookCategoryRepository;
 import com.moujitx.homebox.server.repository.DocumentCategoryRepository;
 import com.moujitx.homebox.server.repository.RoleRepository;
 import com.moujitx.homebox.server.repository.SystemConfigRepository;
+import com.moujitx.homebox.server.repository.TicketTemplateRepository;
 import com.moujitx.homebox.server.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -30,6 +33,7 @@ public class DataInitializer implements CommandLineRunner {
     private final SystemConfigRepository systemConfigRepository;
     private final DocumentCategoryRepository documentCategoryRepository;
     private final BookCategoryRepository bookCategoryRepository;
+    private final TicketTemplateRepository ticketTemplateRepository;
     private final PasswordEncoder passwordEncoder;
 
     @Value("${app.root.username}")
@@ -133,6 +137,68 @@ public class DataInitializer implements CommandLineRunner {
             seedBookCategory("书籍", "BK", false, "普通书籍，如小说、教材等");
             seedBookCategory("杂志", "MG", true, "期刊杂志");
             seedBookCategory("报刊", "NP", true, "报纸刊物");
+        }
+
+        seedTicketTemplate(
+                BuiltInTicketTemplates.KEY_TRAIN_BLUE,
+                "铁路蓝票",
+                TripType.TRAIN,
+                true,
+                800.0 / 534.0,
+                "#cce6f8",
+                BuiltInTicketTemplates.trainBlueLayout(),
+                "经典浅蓝磁介质报销凭证样式");
+        seedTicketTemplate(
+                BuiltInTicketTemplates.KEY_TRAIN_RED,
+                "铁路红票",
+                TripType.TRAIN,
+                false,
+                800.0 / 534.0,
+                "#f9d6d3",
+                BuiltInTicketTemplates.trainRedLayout(),
+                "经典软纸铁路车票样式");
+        seedTicketTemplate(
+                BuiltInTicketTemplates.KEY_TRAIN_WHITE,
+                "铁路白票（行程信息提示单）",
+                TripType.TRAIN,
+                false,
+                0.52,
+                "#ffffff",
+                BuiltInTicketTemplates.trainWhiteLayout(),
+                "竖版热敏纸行程信息提示单样式");
+        seedTicketTemplate(
+                BuiltInTicketTemplates.KEY_FLIGHT_DEFAULT,
+                "标准登机牌",
+                TripType.FLIGHT,
+                true,
+                2.4,
+                "#ffffff",
+                BuiltInTicketTemplates.flightDefaultLayout(),
+                "标准横版航空登机牌（含主副券）");
+    }
+
+    private void seedTicketTemplate(
+            String key,
+            String name,
+            TripType tripType,
+            boolean isDefault,
+            double aspectRatio,
+            String backgroundColor,
+            String layoutConfig,
+            String description) {
+        if (!ticketTemplateRepository.existsByTemplateKey(key)) {
+            log.info("Seeding built-in ticket template: {}", key);
+            TicketTemplate template = new TicketTemplate();
+            template.setTemplateKey(key);
+            template.setName(name);
+            template.setTripType(tripType);
+            template.setBuiltIn(true);
+            template.setDefault(isDefault);
+            template.setAspectRatio(aspectRatio);
+            template.setBackgroundColor(backgroundColor);
+            template.setLayoutConfig(layoutConfig);
+            template.setDescription(description);
+            ticketTemplateRepository.save(template);
         }
     }
 
