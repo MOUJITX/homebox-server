@@ -18,6 +18,8 @@ import org.xml.sax.InputSource;
 import javax.imageio.ImageIO;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
+import java.awt.Color;
+import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -344,12 +346,28 @@ public class InvoiceParseService {
     }
 
     private String imageToBase64(BufferedImage image) {
+        BufferedImage opaque = image;
+        if (image.getColorModel().hasAlpha()) {
+            opaque = new BufferedImage(image.getWidth(), image.getHeight(), BufferedImage.TYPE_INT_RGB);
+            Graphics2D g = opaque.createGraphics();
+            try {
+                g.setColor(Color.WHITE);
+                g.fillRect(0, 0, opaque.getWidth(), opaque.getHeight());
+                g.drawImage(image, 0, 0, null);
+            } finally {
+                g.dispose();
+            }
+        }
         try (ByteArrayOutputStream baos = new ByteArrayOutputStream()) {
-            ImageIO.write(image, "png", baos);
+            ImageIO.write(opaque, "png", baos);
             return Base64.getEncoder().encodeToString(baos.toByteArray());
         } catch (IOException e) {
             log.warn("Failed to convert image to base64", e);
             return null;
+        } finally {
+            if (opaque != image) {
+                opaque.flush();
+            }
         }
     }
 
