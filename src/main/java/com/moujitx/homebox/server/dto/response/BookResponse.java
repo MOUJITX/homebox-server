@@ -1,6 +1,8 @@
 package com.moujitx.homebox.server.dto.response;
 
 import com.moujitx.homebox.server.entity.Book;
+import com.moujitx.homebox.server.entity.FileRecord;
+import com.moujitx.homebox.server.util.OssUrlBuilder;
 import lombok.Getter;
 
 import java.math.BigDecimal;
@@ -57,7 +59,8 @@ public class BookResponse {
         r.purchasePrice = book.getPurchasePrice();
         r.note = book.getNote();
         if (book.getPictures() != null && !book.getPictures().isEmpty()) {
-            r.firstPictureUrl = "/api/files/" + book.getPictures().get(0).getFile().getId() + "/download";
+            FileRecord file = book.getPictures().get(0).getFile();
+            r.firstPictureUrl = OssUrlBuilder.build(file.getStoredFilename(), file.getOriginalFilename());
         }
         r.hasInvoice = book.getInvoiceBindings() != null && !book.getInvoiceBindings().isEmpty();
         r.childCount = 0;

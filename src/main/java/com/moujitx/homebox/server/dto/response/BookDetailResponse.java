@@ -64,11 +64,9 @@ public class BookDetailResponse {
         r.purchaseDate = book.getPurchaseDate();
         r.purchasePrice = book.getPurchasePrice();
         r.note = book.getNote();
-        if (book.getPictures() != null) {
-            r.pictures = book.getPictures().stream()
-                    .map(BookPictureResponse::from)
-                    .toList();
-        }
+        r.pictures = book.getPictures() != null
+                ? book.getPictures().stream().map(BookPictureResponse::from).toList()
+                : List.of();
         r.children = children;
         r.series = series;
         r.invoices = invoices;

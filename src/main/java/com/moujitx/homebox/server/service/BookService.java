@@ -30,6 +30,7 @@ public class BookService {
     private final BookInvoiceRepository bookInvoiceRepository;
     private final InvoiceRepository invoiceRepository;
     private final FileRecordRepository fileRecordRepository;
+    private final FileService fileService;
 
     @Transactional(readOnly = true)
     public Page<BookResponse> getBooks(String search, Long categoryId, Long locationId,
@@ -297,7 +298,11 @@ public class BookService {
         if (!picture.getBook().getId().equals(bookId)) {
             throw new ResourceNotFoundException("Picture not found for this book");
         }
+        Long fileId = picture.getFile().getId();
+        picture.getBook().getPictures().remove(picture);
         bookPictureRepository.delete(picture);
+        bookPictureRepository.flush();
+        fileService.deleteIfUnused(fileId);
     }
 
     @Transactional(readOnly = true)

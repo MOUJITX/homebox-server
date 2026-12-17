@@ -13,4 +13,6 @@ public interface BookPictureRepository extends JpaRepository<BookPicture, Long> 
     List<BookPicture> findByBookId(@Param("bookId") Long bookId);
 
     void deleteByBookIdAndFileId(Long bookId, Long fileId);
+
+    boolean existsByFileId(Long fileId);
 }

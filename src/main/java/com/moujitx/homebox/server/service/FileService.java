@@ -39,6 +39,7 @@ public class FileService {
     private final InvoiceRepository invoiceRepository;
     private final PlatformRepository platformRepository;
     private final PaymentMethodRepository paymentMethodRepository;
+    private final BookPictureRepository bookPictureRepository;
 
     @Transactional
     public FileRecord upload(MultipartFile file) {
@@ -175,7 +176,8 @@ public class FileService {
                 || subscriptionRecordAttachmentRepository.existsByFileId(fileId)
                 || invoiceRepository.existsByFileId(fileId)
                 || platformRepository.existsByLogoFileId(fileId)
-                || paymentMethodRepository.existsByLogoFileId(fileId);
+                || paymentMethodRepository.existsByLogoFileId(fileId)
+                || bookPictureRepository.existsByFileId(fileId);
     }
 
     /**
