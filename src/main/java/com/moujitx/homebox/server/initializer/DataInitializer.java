@@ -187,14 +187,7 @@ public class DataInitializer implements CommandLineRunner {
             String backgroundColor,
             String layoutConfig,
             String description) {
-        ticketTemplateRepository.findByTemplateKey(key).ifPresentOrElse(existing -> {
-            if (existing.isBuiltIn() && !layoutConfig.equals(existing.getLayoutConfig())) {
-                log.info("Updating built-in ticket template layout: {}", key);
-                existing.setLayoutConfig(layoutConfig);
-                existing.setAspectRatio(aspectRatio);
-                ticketTemplateRepository.save(existing);
-            }
-        }, () -> {
+        if (ticketTemplateRepository.findByTemplateKey(key).isEmpty()) {
             log.info("Seeding built-in ticket template: {}", key);
             TicketTemplate template = new TicketTemplate();
             template.setTemplateKey(key);
@@ -207,7 +200,7 @@ public class DataInitializer implements CommandLineRunner {
             template.setLayoutConfig(layoutConfig);
             template.setDescription(description);
             ticketTemplateRepository.save(template);
-        });
+        }
     }
 
     private void seedConfig(String key, String value, String group, boolean sensitive, String description) {

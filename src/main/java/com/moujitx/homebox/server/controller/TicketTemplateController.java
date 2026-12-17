@@ -61,6 +61,11 @@ public class TicketTemplateController {
         return ResponseEntity.ok(templateService.setDefault(id));
     }
 
+    @PostMapping("/{id}/reset")
+    public ResponseEntity<TicketTemplateResponse> resetBuiltIn(@PathVariable Long id) {
+        return ResponseEntity.ok(templateService.resetBuiltIn(id));
+    }
+
     @GetMapping("/{id}/background")
     public ResponseEntity<byte[]> getBackground(@PathVariable Long id) {
         FileRecord file = templateService.getBackgroundFile(id);

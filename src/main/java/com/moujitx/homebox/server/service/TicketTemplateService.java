@@ -76,14 +76,11 @@ public class TicketTemplateService {
     @Transactional
     public TicketTemplateResponse update(Long id, UpdateTicketTemplateRequest request) {
         TicketTemplate template = findOrThrow(id);
-        if (template.isBuiltIn()) {
-            throw new OperationNotAllowedException("Built-in ticket templates cannot be modified. Duplicate it to customize.");
-        }
 
         if (request.getName() != null && !request.getName().isBlank()) {
             template.setName(request.getName().trim());
         }
-        if (request.getTripType() != null) {
+        if (request.getTripType() != null && !template.isBuiltIn()) {
             template.setTripType(request.getTripType());
         }
         if (request.getAspectRatio() != null) {
@@ -112,6 +109,39 @@ public class TicketTemplateService {
             template.setDefault(request.getIsDefault());
         }
 
+        return TicketTemplateResponse.from(templateRepository.save(template));
+    }
+
+    @Transactional
+    public TicketTemplateResponse resetBuiltIn(Long id) {
+        TicketTemplate template = findOrThrow(id);
+        if (!template.isBuiltIn() || template.getTemplateKey() == null) {
+            throw new OperationNotAllowedException("Only built-in ticket templates can be reset to defaults");
+        }
+        switch (template.getTemplateKey()) {
+            case com.moujitx.homebox.server.initializer.BuiltInTicketTemplates.KEY_TRAIN_BLUE -> {
+                template.setAspectRatio(1.59);
+                template.setBackgroundColor("#e4f4fa");
+                template.setLayoutConfig(com.moujitx.homebox.server.initializer.BuiltInTicketTemplates.trainBlueLayout());
+            }
+            case com.moujitx.homebox.server.initializer.BuiltInTicketTemplates.KEY_TRAIN_RED -> {
+                template.setAspectRatio(1.59);
+                template.setBackgroundColor("#f9d6d3");
+                template.setLayoutConfig(com.moujitx.homebox.server.initializer.BuiltInTicketTemplates.trainRedLayout());
+            }
+            case com.moujitx.homebox.server.initializer.BuiltInTicketTemplates.KEY_TRAIN_WHITE -> {
+                template.setAspectRatio(0.6);
+                template.setBackgroundColor("#ffffff");
+                template.setLayoutConfig(com.moujitx.homebox.server.initializer.BuiltInTicketTemplates.trainWhiteLayout());
+            }
+            case com.moujitx.homebox.server.initializer.BuiltInTicketTemplates.KEY_FLIGHT_DEFAULT -> {
+                template.setAspectRatio(2.4);
+                template.setBackgroundColor("#ffffff");
+                template.setLayoutConfig(com.moujitx.homebox.server.initializer.BuiltInTicketTemplates.flightDefaultLayout());
+            }
+            default -> throw new OperationNotAllowedException("Unknown built-in template key: " + template.getTemplateKey());
+        }
+        template.setBackgroundFile(null);
         return TicketTemplateResponse.from(templateRepository.save(template));
     }
 
