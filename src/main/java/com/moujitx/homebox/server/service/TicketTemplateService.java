@@ -130,8 +130,8 @@ public class TicketTemplateService {
                 template.setLayoutConfig(com.moujitx.homebox.server.initializer.BuiltInTicketTemplates.trainRedLayout());
             }
             case com.moujitx.homebox.server.initializer.BuiltInTicketTemplates.KEY_TRAIN_WHITE -> {
-                template.setAspectRatio(0.6);
-                template.setBackgroundColor("#ffffff");
+                template.setAspectRatio(0.535);
+                template.setBackgroundColor("#fafafa");
                 template.setLayoutConfig(com.moujitx.homebox.server.initializer.BuiltInTicketTemplates.trainWhiteLayout());
             }
             case com.moujitx.homebox.server.initializer.BuiltInTicketTemplates.KEY_FLIGHT_DEFAULT -> {

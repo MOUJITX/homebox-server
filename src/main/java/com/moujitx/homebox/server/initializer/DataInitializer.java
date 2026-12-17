@@ -163,8 +163,8 @@ public class DataInitializer implements CommandLineRunner {
                 "铁路白票（行程信息提示单）",
                 TripType.TRAIN,
                 false,
-                0.52,
-                "#ffffff",
+                0.535,
+                "#fafafa",
                 BuiltInTicketTemplates.trainWhiteLayout(),
                 "竖版热敏纸行程信息提示单样式");
         seedTicketTemplate(
