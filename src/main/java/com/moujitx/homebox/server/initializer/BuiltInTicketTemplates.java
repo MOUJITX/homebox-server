@@ -16,70 +16,82 @@ public final class BuiltInTicketTemplates {
     }
 
     public static String trainBlueLayout() {
-        return buildClassicTrainLayout("#cce6f8", "#e8f5fc", "#93c5e6", "#d93829", "#1d4ed8", "#111827");
-    }
-
-    public static String trainRedLayout() {
-        return buildClassicTrainLayout("#f9d6d3", "#fdeceb", "#e6a4a0", "#b91c1c", "#991b1b", "#1f2937");
-    }
-
-    private static String buildClassicTrainLayout(
-            String gradFrom,
-            String gradTo,
-            String borderColor,
-            String redNumColor,
-            String accentColor,
-            String textColor) {
         return """
                 {
                   "version": 1,
                   "baseWidth": 400,
                   "background": {
                     "type": "gradient",
-                    "color": "%s",
-                    "gradientFrom": "%s",
-                    "gradientTo": "%s",
+                    "color": "#e4f4fa",
+                    "gradientFrom": "#d4edf7",
+                    "gradientTo": "#eef8fc",
                     "gradientAngle": 180,
-                    "borderColor": "%s",
-                    "borderRadius": 8
+                    "borderColor": "#93c5d8",
+                    "borderRadius": 12
                   },
                   "customFields": [],
                   "elements": [
-                    {"id":"red-no","type":"text","label":"票面红码","x":5,"y":5.5,"w":42,"h":8,"binding":"{{extra.ticketRedNumber|upper}}","fontSize":13,"fontWeight":"bold","color":"%s","align":"left"},
-                    {"id":"check-gate","type":"text","label":"检票口","x":54,"y":5.5,"w":41,"h":8,"binding":"检票:{{extra.checking}}","fontSize":11.5,"fontWeight":"semibold","color":"%s","align":"right"},
-                    {"id":"dep-station","type":"text","label":"出发站","x":5,"y":15.5,"w":33,"h":12.5,"binding":"{{departurePlace}}站","fontSize":22,"fontWeight":"bold","color":"%s","align":"center"},
-                    {"id":"train-no","type":"text","label":"车次","x":38,"y":13,"w":24,"h":11,"binding":"{{carrierNumber|upper}}","fontSize":19,"fontWeight":"bold","color":"%s","align":"center"},
-                    {"id":"train-arrow","type":"arrow","label":"方向箭头","x":40,"y":24.5,"w":20,"h":2.8,"color":"%s"},
-                    {"id":"arr-station","type":"text","label":"到达站","x":62,"y":15.5,"w":33,"h":12.5,"binding":"{{arrivalPlace}}站","fontSize":22,"fontWeight":"bold","color":"%s","align":"center"},
-                    {"id":"dep-en","type":"text","label":"出发站拼音","x":5,"y":29,"w":33,"h":7,"binding":"{{departureCode|cap}}","fontSize":11,"fontWeight":"normal","color":"#374151","align":"center"},
-                    {"id":"arr-en","type":"text","label":"到达站拼音","x":62,"y":29,"w":33,"h":7,"binding":"{{arrivalCode|cap}}","fontSize":11,"fontWeight":"normal","color":"#374151","align":"center"},
-                    {"id":"dep-date","type":"text","label":"出发时间","x":5,"y":38.5,"w":55,"h":8.5,"binding":"{{departureTime|yyyy年MM月dd日 HH:mm}}开","fontSize":12.5,"fontWeight":"semibold","color":"%s","align":"left"},
-                    {"id":"seat-no","type":"text","label":"车厢座位","x":60,"y":38.5,"w":35,"h":8.5,"binding":"{{seatNumber}}","fontSize":12.5,"fontWeight":"bold","color":"%s","align":"right"},
-                    {"id":"price","type":"text","label":"票价","x":5,"y":48,"w":33,"h":9,"binding":"￥{{price|money}}元","fontSize":14,"fontWeight":"bold","color":"%s","align":"left"},
-                    {"id":"marks","type":"badges","label":"票面标识","x":38,"y":48,"w":26,"h":9,"binding":"{{extra.marks}}","fontSize":10,"color":"%s","borderColor":"%s"},
-                    {"id":"seat-class","type":"text","label":"席别","x":66,"y":48,"w":29,"h":9,"binding":"{{seatClass}}","fontSize":13,"fontWeight":"semibold","color":"%s","align":"right"},
-                    {"id":"card-info","type":"text","label":"乘车提示","x":5,"y":58,"w":69,"h":11,"binding":"{{extra.cardInfo}}","fontSize":10,"fontWeight":"normal","color":"#1f2937","align":"left","maxLines":2},
-                    {"id":"passenger","type":"text","label":"乘车人","x":5,"y":70,"w":69,"h":8,"binding":"{{passengerIdNo|mask}} {{passengerName}}","fontSize":11.5,"fontWeight":"semibold","color":"%s","align":"left"},
-                    {"id":"card-tip","type":"text","label":"底部温馨提示","x":5,"y":79,"w":69,"h":10.5,"binding":"{{extra.cardTip}}","fontSize":9,"fontWeight":"normal","color":"#374151","align":"left","maxLines":2},
-                    {"id":"qr","type":"qrcode","label":"二维码","x":76.5,"y":60,"w":19,"h":29,"binding":"{{extra.qrCode||extra.ticketRedNumber||ticketNumber}}","color":"#111827"},
-                    {"id":"black-no","type":"text","label":"票面黑码","x":5,"y":90.5,"w":90,"h":7,"binding":"{{extra.ticketBlackNumber||ticketNumber}}","fontSize":9.5,"fontWeight":"normal","color":"#1f2937","align":"left"}
+                    {"id":"bottom-strip","type":"rect","label":"底部蓝条","x":0,"y":88.5,"w":100,"h":11.5,"backgroundColor":"#bedfe9","borderRadius":0},
+                    {"id":"red-no","type":"text","label":"票面红码","x":6.5,"y":4.5,"w":42,"h":9.5,"binding":"{{extra.ticketRedNumber|upper}}","fontSize":18,"fontWeight":"bold","fontFamily":"mono","color":"#d63358","align":"left"},
+                    {"id":"check-gate","type":"text","label":"检票口","x":54,"y":5.5,"w":40,"h":8,"binding":"检票:{{extra.checking}}","fontSize":12,"fontWeight":"semibold","fontFamily":"serif","color":"#1f2937","align":"right"},
+                    {"id":"dep-station","type":"text","label":"出发站","x":4.5,"y":13.5,"w":34,"h":13,"binding":"{{departurePlace}}站","fontSize":21,"fontWeight":"bold","fontFamily":"serif","color":"#1f2937","align":"center"},
+                    {"id":"train-no","type":"text","label":"车次","x":38.5,"y":13.5,"w":21,"h":10.5,"binding":"{{carrierNumber|upper}}","fontSize":19,"fontWeight":"bold","fontFamily":"mono","color":"#1f2937","align":"center"},
+                    {"id":"train-arrow","type":"arrow","label":"方向箭头","x":39.5,"y":23.2,"w":18.5,"h":2.5,"color":"#1f2937"},
+                    {"id":"arr-station","type":"text","label":"到达站","x":59.5,"y":13.5,"w":36,"h":13,"binding":"{{arrivalPlace}}站","fontSize":21,"fontWeight":"bold","fontFamily":"serif","color":"#1f2937","align":"center"},
+                    {"id":"dep-en","type":"text","label":"出发站拼音","x":4.5,"y":25,"w":34,"h":7,"binding":"{{departureCode|cap}}","fontSize":12,"fontWeight":"normal","fontFamily":"serif","color":"#262626","align":"center"},
+                    {"id":"arr-en","type":"text","label":"到达站拼音","x":59.5,"y":25,"w":36,"h":7,"binding":"{{arrivalCode|cap}}","fontSize":12,"fontWeight":"normal","fontFamily":"serif","color":"#262626","align":"center"},
+                    {"id":"dep-date","type":"text","label":"出发时间","x":5.5,"y":32,"w":54,"h":8.5,"binding":"{{departureTime|yyyy年MM月dd日 HH:mm}}开","fontSize":13,"fontWeight":"semibold","fontFamily":"serif","color":"#1f2937","align":"left"},
+                    {"id":"seat-no","type":"text","label":"车厢座位","x":59.5,"y":32,"w":35,"h":8.5,"binding":"{{seatNumber}}","fontSize":13.5,"fontWeight":"semibold","fontFamily":"serif","color":"#1f2937","align":"center"},
+                    {"id":"price","type":"text","label":"票价","x":5.5,"y":40.5,"w":32,"h":8.5,"binding":"￥{{price|money}}元","fontSize":14.5,"fontWeight":"semibold","fontFamily":"serif","color":"#1f2937","align":"left"},
+                    {"id":"marks","type":"badges","label":"票面标识","x":37.5,"y":40.5,"w":22,"h":8.5,"binding":"{{extra.marks}}","fontSize":10,"color":"#1d4ed8","borderColor":"#1d4ed8"},
+                    {"id":"seat-class","type":"text","label":"席别","x":59.5,"y":40.5,"w":35,"h":8.5,"binding":"{{seatClass}}","fontSize":13.5,"fontWeight":"normal","fontFamily":"serif","color":"#1f2937","align":"center"},
+                    {"id":"card-info","type":"text","label":"乘车提示","x":5.5,"y":53,"w":65,"h":10,"binding":"{{extra.cardInfo}}","fontSize":11.5,"fontWeight":"normal","fontFamily":"serif","color":"#262626","align":"left","maxLines":2},
+                    {"id":"passenger","type":"text","label":"乘车人","x":5.5,"y":63,"w":67,"h":8.5,"binding":"{{passengerIdNo|mask}} {{passengerName}}","fontSize":13,"fontWeight":"semibold","fontFamily":"serif","color":"#1f2937","align":"left"},
+                    {"id":"card-tip","type":"text","label":"底部温馨提示","x":9.5,"y":72,"w":58,"h":14,"binding":"{{extra.cardTip}}","fontSize":10,"fontWeight":"normal","fontFamily":"serif","color":"#262626","align":"center","maxLines":2,"borderStyle":"dashed","borderWidth":1,"borderColor":"#4b5563","borderDashArray":"6 3","padding":3},
+                    {"id":"qr","type":"qrcode","label":"二维码","x":73.5,"y":60,"w":17.5,"h":27.8,"binding":"{{extra.qrCode||extra.ticketRedNumber||ticketNumber}}","color":"#1f2937"},
+                    {"id":"black-no","type":"text","label":"票面黑码","x":5.5,"y":90,"w":70,"h":8.5,"binding":"{{extra.ticketBlackNumber||ticketNumber}}","fontSize":11.5,"fontWeight":"normal","fontFamily":"mono","color":"#262626","align":"left"}
                   ]
                 }
-                """.formatted(
-                gradFrom, gradFrom, gradTo, borderColor,
-                redNumColor,
-                textColor,
-                textColor,
-                textColor,
-                textColor,
-                textColor,
-                textColor,
-                textColor,
-                textColor,
-                accentColor, accentColor,
-                textColor,
-                textColor
-        );
+                """;
+    }
+
+    public static String trainRedLayout() {
+        return """
+                {
+                  "version": 1,
+                  "baseWidth": 400,
+                  "background": {
+                    "type": "gradient",
+                    "color": "#f9d6d3",
+                    "gradientFrom": "#f9d6d3",
+                    "gradientTo": "#fdeceb",
+                    "gradientAngle": 180,
+                    "borderColor": "#e6a4a0",
+                    "borderRadius": 2
+                  },
+                  "customFields": [],
+                  "elements": [
+                    {"id":"red-no","type":"text","label":"票面红码","x":8,"y":8.5,"w":42,"h":9,"binding":"{{extra.ticketRedNumber|upper}}","fontSize":18,"fontWeight":"bold","fontFamily":"mono","color":"#dc2626","align":"left"},
+                    {"id":"check-gate","type":"text","label":"检票口","x":54,"y":9,"w":39,"h":8,"binding":"检票:{{extra.checking}}","fontSize":12,"fontWeight":"semibold","fontFamily":"serif","color":"#1f2937","align":"right"},
+                    {"id":"dep-station","type":"text","label":"出发站","x":6.5,"y":17.5,"w":33,"h":12.5,"binding":"{{departurePlace}}站","fontSize":21,"fontWeight":"bold","fontFamily":"serif","color":"#1f2937","align":"center"},
+                    {"id":"train-no","type":"text","label":"车次","x":39.5,"y":17.5,"w":20,"h":10,"binding":"{{carrierNumber|upper}}","fontSize":18.5,"fontWeight":"bold","fontFamily":"serif","color":"#1f2937","align":"center"},
+                    {"id":"train-arrow","type":"arrow","label":"方向箭头","x":40.5,"y":27,"w":18,"h":2.5,"color":"#1f2937"},
+                    {"id":"arr-station","type":"text","label":"到达站","x":59.5,"y":17.5,"w":34,"h":12.5,"binding":"{{arrivalPlace}}站","fontSize":21,"fontWeight":"bold","fontFamily":"serif","color":"#1f2937","align":"center"},
+                    {"id":"dep-en","type":"text","label":"出发站拼音","x":6.5,"y":28,"w":33,"h":6.5,"binding":"{{departureCode|cap}}","fontSize":11.5,"fontWeight":"normal","fontFamily":"serif","color":"#262626","align":"center"},
+                    {"id":"arr-en","type":"text","label":"到达站拼音","x":59.5,"y":28,"w":34,"h":6.5,"binding":"{{arrivalCode|cap}}","fontSize":11.5,"fontWeight":"normal","fontFamily":"serif","color":"#262626","align":"center"},
+                    {"id":"dep-date","type":"text","label":"出发时间","x":6.5,"y":34.5,"w":53,"h":8,"binding":"{{departureTime|yyyy年MM月dd日 HH:mm}}开","fontSize":13,"fontWeight":"semibold","fontFamily":"serif","color":"#1f2937","align":"left"},
+                    {"id":"seat-no","type":"text","label":"车厢座位","x":59.5,"y":34.5,"w":34,"h":8,"binding":"{{seatNumber}}","fontSize":13,"fontWeight":"semibold","fontFamily":"serif","color":"#1f2937","align":"center"},
+                    {"id":"price","type":"text","label":"票价","x":6.5,"y":42.5,"w":31,"h":8,"binding":"￥{{price|money}}元","fontSize":14,"fontWeight":"semibold","fontFamily":"serif","color":"#1f2937","align":"left"},
+                    {"id":"marks","type":"badges","label":"票面标识","x":37.5,"y":42.5,"w":22,"h":8,"binding":"{{extra.marks}}","fontSize":10,"color":"#991b1b","borderColor":"#991b1b"},
+                    {"id":"seat-class","type":"text","label":"席别","x":59.5,"y":42.5,"w":34,"h":8,"binding":"{{seatClass}}","fontSize":13,"fontWeight":"normal","fontFamily":"serif","color":"#1f2937","align":"center"},
+                    {"id":"card-info","type":"text","label":"乘车提示","x":6.5,"y":54,"w":62,"h":9.5,"binding":"{{extra.cardInfo}}","fontSize":11.5,"fontWeight":"normal","fontFamily":"serif","color":"#262626","align":"left","maxLines":2},
+                    {"id":"passenger","type":"text","label":"乘车人","x":6.5,"y":63,"w":63,"h":8,"binding":"{{passengerIdNo|mask}} {{passengerName}}","fontSize":12.5,"fontWeight":"semibold","fontFamily":"serif","color":"#1f2937","align":"left"},
+                    {"id":"card-tip","type":"text","label":"底部温馨提示","x":10.5,"y":71,"w":57,"h":13,"binding":"{{extra.cardTip}}","fontSize":10,"fontWeight":"normal","fontFamily":"serif","color":"#262626","align":"center","maxLines":2,"borderStyle":"dashed","borderWidth":1,"borderColor":"#374151","borderDashArray":"9 4","padding":3},
+                    {"id":"qr","type":"qrcode","label":"二维码","x":71,"y":59,"w":21.5,"h":33.5,"binding":"{{extra.qrCode||extra.ticketRedNumber||ticketNumber}}","color":"#1f2937"},
+                    {"id":"black-no","type":"text","label":"票面黑码","x":7,"y":85.5,"w":62,"h":7.5,"binding":"{{extra.ticketBlackNumber||ticketNumber}}","fontSize":11,"fontWeight":"normal","fontFamily":"mono","color":"#262626","align":"left"}
+                  ]
+                }
+                """;
     }
 
     /**
