@@ -91,6 +91,7 @@ public class DataInitializer implements CommandLineRunner {
         seedConfig("ai.models", "[]", "ai", false, "AI Models List (JSON)");
         seedConfig("ai.active-model", "", "ai", false, "Active AI Model ID");
         seedConfig("ai.visit-record-prompt", "", "ai", false, "AI Prompt for Visit Record Parsing");
+        seedConfig("ai.trip-record-prompt", "", "ai", false, "AI Prompt for Trip Record Parsing");
 
         seedConfig("notification.webhook-enabled", "false", "notification", false, "Enable Webhook Notifications");
         seedConfig("notification.webhook-url", "", "notification", false, "Webhook URL");

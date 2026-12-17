@@ -276,6 +276,7 @@ public class AiService {
             - price: 票价（数字，不含货币符号）
             - ticketNumber: 电子客票号或票号
             - remark: 备注（如签注、退改签说明等）
+            - extraData: 扩展信息JSON对象（可选），铁路可含 checking（检票口）、carNumber（车厢号如02）、seatNo（座号如16F）、seatBed（上铺/中铺/下铺）、ticketRedNumber（票面红码）、ticketBlackNumber（票面黑码）；航空可含 terminal（航站楼）、boardingGate（登机口）、boardingTime（登机时间）、boardingSeq（登机序号）
 
             要求：
             1. 仅返回JSON对象，不要包含其他文字说明或markdown代码块标记
@@ -296,6 +297,11 @@ public class AiService {
             return new TripParseResponse();
         }
 
+        String systemPrompt = systemConfigService.get("ai.trip-record-prompt");
+        if (systemPrompt == null || systemPrompt.isBlank()) {
+            systemPrompt = TRIP_RECORD_PROMPT;
+        }
+
         String endpoint = apiUrl;
         if (!endpoint.endsWith("/chat/completions")) {
             endpoint = endpoint.replaceAll("/+$", "") + "/chat/completions";
@@ -309,7 +315,7 @@ public class AiService {
             Map<String, Object> body = Map.of(
                     "model", model,
                     "messages", List.of(
-                            Map.of("role", "system", "content", TRIP_RECORD_PROMPT),
+                            Map.of("role", "system", "content", systemPrompt),
                             Map.of("role", "user", "content", text)),
                     "temperature", 0.1);
 
@@ -335,7 +341,12 @@ public class AiService {
                 content = content.replaceFirst("```(?:json)?\\s*", "");
                 content = content.replaceFirst("\\s*```$", "");
             }
-            return objectMapper.readValue(content, TripParseResponse.class);
+            tools.jackson.databind.JsonNode root = objectMapper.readTree(content);
+            if (root.isObject() && root.has("extraData") && root.get("extraData").isObject()) {
+                ((tools.jackson.databind.node.ObjectNode) root)
+                        .put("extraData", objectMapper.writeValueAsString(root.get("extraData")));
+            }
+            return objectMapper.treeToValue(root, TripParseResponse.class);
         } catch (Exception e) {
             log.error("AI trip extraction failed", e);
             return new TripParseResponse();
