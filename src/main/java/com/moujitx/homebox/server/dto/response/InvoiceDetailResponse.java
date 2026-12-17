@@ -43,6 +43,8 @@ public class InvoiceDetailResponse {
     private List<BoundDocumentResponse> documents;
     @Setter
     private List<BoundTripResponse> trips;
+    @Setter
+    private List<BoundBookResponse> books;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 

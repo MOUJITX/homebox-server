@@ -3,6 +3,7 @@ package com.moujitx.homebox.server.service;
 import com.moujitx.homebox.server.dto.request.CreateInvoiceRequest;
 import com.moujitx.homebox.server.dto.request.UpdateInvoiceRequest;
 import com.moujitx.homebox.server.dto.response.BoundAssetResponse;
+import com.moujitx.homebox.server.dto.response.BoundBookResponse;
 import com.moujitx.homebox.server.dto.response.BoundDocumentResponse;
 import com.moujitx.homebox.server.dto.response.BoundSubscriptionResponse;
 import com.moujitx.homebox.server.dto.response.BoundTripResponse;
@@ -19,6 +20,7 @@ import com.moujitx.homebox.server.enums.InvoiceType;
 import com.moujitx.homebox.server.exception.ResourceAlreadyExistsException;
 import com.moujitx.homebox.server.exception.ResourceNotFoundException;
 import com.moujitx.homebox.server.repository.AssetInvoiceRepository;
+import com.moujitx.homebox.server.repository.BookInvoiceRepository;
 import com.moujitx.homebox.server.repository.DocumentInvoiceRepository;
 import com.moujitx.homebox.server.repository.InvoiceAttachmentRepository;
 import com.moujitx.homebox.server.repository.InvoiceRepository;
@@ -52,6 +54,7 @@ public class InvoiceService {
     private final InvoiceRepository invoiceRepository;
     private final InvoiceAttachmentRepository attachmentRepository;
     private final AssetInvoiceRepository assetInvoiceRepository;
+    private final BookInvoiceRepository bookInvoiceRepository;
     private final DocumentInvoiceRepository documentInvoiceRepository;
     private final SubscriptionRecordInvoiceRepository subscriptionRecordInvoiceRepository;
     private final VisitInvoiceRepository visitInvoiceRepository;
@@ -101,6 +104,12 @@ public class InvoiceService {
                             ti -> ti.getInvoice().getId(),
                             Collectors.mapping(BoundTripResponse::from, Collectors.toList())));
 
+            Map<Long, List<BoundBookResponse>> booksByInvoice = bookInvoiceRepository
+                    .findByInvoiceIdIn(invoiceIds).stream()
+                    .collect(Collectors.groupingBy(
+                            bi -> bi.getInvoice().getId(),
+                            Collectors.mapping(BoundBookResponse::from, Collectors.toList())));
+
             page.getContent().forEach(r -> {
                 List<BoundAssetResponse> assets = assetsByInvoice.getOrDefault(r.getId(), List.of());
                 r.setAssets(assets);
@@ -112,6 +121,8 @@ public class InvoiceService {
                 r.setDocuments(documents);
                 List<BoundTripResponse> trips = tripsByInvoice.getOrDefault(r.getId(), List.of());
                 r.setTrips(trips);
+                List<BoundBookResponse> books = booksByInvoice.getOrDefault(r.getId(), List.of());
+                r.setBooks(books);
             });
         }
 
@@ -147,11 +158,16 @@ public class InvoiceService {
                 .map(BoundTripResponse::from)
                 .toList();
 
+        List<BoundBookResponse> boundBooks = bookInvoiceRepository.findByInvoiceId(id).stream()
+                .map(BoundBookResponse::from)
+                .toList();
+
         InvoiceDetailResponse detail = InvoiceDetailResponse.from(invoice, boundAssets);
         detail.setSubscriptions(boundSubscriptions);
         detail.setVisits(boundVisits);
         detail.setDocuments(boundDocuments);
         detail.setTrips(boundTrips);
+        detail.setBooks(boundBooks);
         return detail;
     }
 
