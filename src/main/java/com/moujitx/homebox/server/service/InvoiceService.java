@@ -211,7 +211,7 @@ public class InvoiceService {
         try {
             FileRecord fileRecord = fileService.upload(file);
             byte[] content = fileService.loadFileContent(fileRecord);
-            InvoiceParseResponse result = invoiceParseService.parse(content, file.getOriginalFilename());
+            InvoiceParseResponse result = invoiceParseService.parse(content, fileRecord.getOriginalFilename());
             result.setFileId(fileRecord.getId());
             return result;
         } catch (ResourceNotFoundException e) {

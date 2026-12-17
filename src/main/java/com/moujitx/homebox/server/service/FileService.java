@@ -14,7 +14,9 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.util.UriUtils;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 @Service
@@ -47,13 +49,28 @@ public class FileService {
 
         FileRecord record = new FileRecord();
         record.setStoredFilename(storedFilename);
-        record.setOriginalFilename(file.getOriginalFilename());
+        record.setOriginalFilename(decodeFilename(file.getOriginalFilename()));
         record.setContentType(file.getContentType());
         record.setFileSize(file.getSize());
 
         FileRecord saved = fileRecordRepository.save(record);
         extractAndIndexAsync(saved);
         return saved;
+    }
+
+    /**
+     * 解码部分移动端（如 React Native Android）上传 multipart 时对非 ASCII 文件名做的百分号编码。
+     * 使用 UriUtils.decode 以保留文件名中的 '+'，遇到非合法百分号序列时原样回退。
+     */
+    public static String decodeFilename(String filename) {
+        if (filename == null || !filename.contains("%")) {
+            return filename;
+        }
+        try {
+            return UriUtils.decode(filename, StandardCharsets.UTF_8);
+        } catch (IllegalArgumentException e) {
+            return filename;
+        }
     }
 
     @Async("textExtractionExecutor")
