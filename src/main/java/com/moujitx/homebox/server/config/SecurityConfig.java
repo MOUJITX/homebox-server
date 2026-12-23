@@ -1,5 +1,6 @@
 package com.moujitx.homebox.server.config;
 
+import com.moujitx.homebox.server.security.ApiKeyAuthenticationFilter;
 import com.moujitx.homebox.server.security.JwtAuthenticationFilter;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +26,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final ApiKeyAuthenticationFilter apiKeyAuthenticationFilter;
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
@@ -38,6 +40,9 @@ public class SecurityConfig {
                         .requestMatchers("/api/members/**").hasRole("root")
                         .requestMatchers("/api/roles/**").hasRole("root")
                         .requestMatchers("/api/system-config/**").hasRole("root")
+                        .requestMatchers("/api/api-keys/**").hasRole("root")
+                        .requestMatchers("/api/mcp/audit-logs/**").hasRole("root")
+                        .requestMatchers("/mcp", "/mcp/**").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/files", "/api/files/").hasRole("root")
                         .requestMatchers(HttpMethod.POST, "/api/files", "/api/files/").hasRole("root")
                         .requestMatchers("/api/files/*/rename").hasRole("root")
@@ -56,6 +61,7 @@ public class SecurityConfig {
                             response.getWriter().write("{\"message\":\"Access denied\"}");
                         })
                 )
+                .addFilterBefore(apiKeyAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
@@ -74,6 +80,13 @@ public class SecurityConfig {
     @Bean
     public FilterRegistrationBean<JwtAuthenticationFilter> jwtFilterRegistration(JwtAuthenticationFilter filter) {
         FilterRegistrationBean<JwtAuthenticationFilter> registration = new FilterRegistrationBean<>(filter);
+        registration.setEnabled(false);
+        return registration;
+    }
+
+    @Bean
+    public FilterRegistrationBean<ApiKeyAuthenticationFilter> apiKeyFilterRegistration(ApiKeyAuthenticationFilter filter) {
+        FilterRegistrationBean<ApiKeyAuthenticationFilter> registration = new FilterRegistrationBean<>(filter);
         registration.setEnabled(false);
         return registration;
     }
