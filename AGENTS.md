@@ -28,13 +28,18 @@
 - **AI invoice parsing**: OpenAI-compatible API for PDF/OFD parsing (optional, configured via Settings UI). Multi-model support, hot-reloadable.
 - **Text extraction pipeline** (async via `@EnableAsync`): `FileService` → `TextExtractionService` (PDFBox for PDF page-by-page, Tika for other formats) → `ChunkingService` (~500-char chunks, 50-char overlap) → `EsIndexService` (bulk index to `chunks` index). IK Analyzer for Chinese tokenization.
 - **OIDC login is optional and DB-driven**: `OidcService` reads the `oidc.*` keys from `system_config` on every call, discovers the provider via `{issuer}/.well-known/openid-configuration` (cached 10 min, invalidated by `ConfigChangedEvent`), validates the returned `id_token` against JWKS (`NimbusJwtDecoder` from `spring-security-oauth2-jose`, audience = client id) and finally issues a normal HomeBox JWT. The `state` parameter is a short-lived signed token (no server-side session). `/api/auth/oidc/**` is `permitAll`; disabled by default. When `oidc.disable-password-login` is on (and the client config is complete), `AuthService.login` rejects every password login with 401. Accounts auto-created by OIDC carry `users.oidc_user = true` and get a random undisclosed password.
+- **Built-in MCP Server (`/mcp`)**: Lightweight JSON-RPC 2.0 Streamable HTTP server under `com.moujitx.homebox.server.mcp`. Authenticated strictly via scoped API Keys (`hb_live_*`, `ApiKeyAuthenticationFilter` only runs on `/mcp/**`) or OAuth 2.1 access tokens. Deletions are irreversible hard deletes and MUST go through `prepare_delete` → user confirmation → `confirm_delete` (`McpDeleteHandler`). Attachments are uploaded via `upload_attachment` (SSRF-safe URL or streaming Base64) using `TempFileMultipartFile` to keep heap usage low.
 
-## Documentation Rules
+## Documentation & MCP Maintenance Rules
 
 After code changes, update:
 - `README.md` and `AGENTS.md` if features/commands/architecture/deps change
 - `docs/api.md` and `docs/homebox.postman_collection.json` if API endpoints change
 - `docs/database.md` if schema changes
+- **MCP synchronization (mandatory)**:
+  - Whenever an existing module's entity fields, validation rules, enums, dictionary lookups, or delete blockers change, update its `*McpToolProvider`, `McpDeleteHandler`, and `GlobalMcpToolProvider` (`list_dictionaries`) in the same change.
+  - Whenever a new business module is added, add its `McpScope` entries, `*McpToolProvider`, `McpDeleteHandler`, and `McpAttachmentService` dispatch entry (if it supports attachments/pictures).
+  - **Backward compatibility**: new tool input parameters MUST be optional with sensible defaults; when renaming fields, keep legacy aliases during transition; never bypass `*Service` with duplicate SQL in MCP providers.
 
 Do **not** edit or create tests unless explicitly instructed.
 
