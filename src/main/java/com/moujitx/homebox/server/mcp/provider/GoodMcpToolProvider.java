@@ -97,7 +97,7 @@ public class GoodMcpToolProvider implements McpToolProvider, McpDeleteHandler {
                         Set.of(McpScope.GOODS_WRITE.getCode()),
                         McpSchemaBuilder.object()
                                 .stringRequired("productName", "Product name")
-                                .string("barcode", "Barcode")
+                                .string("barcode", "Unique product barcode (auto-generated placeholder if omitted)")
                                 .integer("categoryId", "Good category ID (or provide categoryName)")
                                 .string("categoryName", "Good category name (auto-matched)")
                                 .integer("brandId", "Brand ID (or provide brandName)")
@@ -107,7 +107,8 @@ public class GoodMcpToolProvider implements McpToolProvider, McpDeleteHandler {
                         (ctx, args) -> {
                             CreateGoodRequest req = new CreateGoodRequest();
                             req.setProductName(McpArgs.strRequired(args, "productName"));
-                            req.setBarcode(McpArgs.str(args, "barcode"));
+                            String barcode = McpArgs.str(args, "barcode");
+                            req.setBarcode(barcode != null ? barcode : "MCP-" + UUID.randomUUID().toString().substring(0, 12).toUpperCase(Locale.ROOT));
                             req.setCategoryId(resolveCategoryId(args, true));
                             req.setBrandId(resolveBrandId(args, true));
                             req.setExpiringSoonDays(McpArgs.intVal(args, "expiringSoonDays", null));

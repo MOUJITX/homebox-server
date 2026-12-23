@@ -51,7 +51,7 @@ public final class McpArgs {
 
     public static Integer intVal(JsonNode args, String field, Integer defaultVal) {
         Long val = longVal(args, field);
-        return val != null ? val.intValue() : defaultVal;
+        return val != null ? Integer.valueOf(val.intValue()) : defaultVal;
     }
 
     public static Boolean boolVal(JsonNode args, String field) {
