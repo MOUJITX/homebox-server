@@ -36,12 +36,15 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/login").permitAll()
                         .requestMatchers("/api/auth/oidc/**").permitAll()
+                        .requestMatchers("/.well-known/**").permitAll()
+                        .requestMatchers("/oauth/register", "/oauth/authorize", "/oauth/token", "/oauth/revoke").permitAll()
                         .requestMatchers("/api/profile/**").authenticated()
                         .requestMatchers("/api/members/**").hasRole("root")
                         .requestMatchers("/api/roles/**").hasRole("root")
                         .requestMatchers("/api/system-config/**").hasRole("root")
                         .requestMatchers("/api/api-keys/**").hasRole("root")
                         .requestMatchers("/api/mcp/audit-logs/**").hasRole("root")
+                        .requestMatchers("/api/mcp/oauth/tokens/**").hasRole("root")
                         .requestMatchers("/mcp", "/mcp/**").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/files", "/api/files/").hasRole("root")
                         .requestMatchers(HttpMethod.POST, "/api/files", "/api/files/").hasRole("root")
@@ -52,6 +55,11 @@ public class SecurityConfig {
                 .exceptionHandling(exceptions -> exceptions
                         .authenticationEntryPoint((request, response, authException) -> {
                             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                            if (request.getRequestURI() != null && request.getRequestURI().startsWith("/mcp")) {
+                                String baseUrl = com.moujitx.homebox.server.controller.McpOAuthWellKnownController.resolveBaseUrl(request);
+                                response.setHeader("WWW-Authenticate",
+                                        "Bearer resource_metadata=\"" + baseUrl + "/.well-known/oauth-protected-resource\"");
+                            }
                             response.setContentType("application/json");
                             response.getWriter().write("{\"message\":\"Unauthorized\"}");
                         })
