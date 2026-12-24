@@ -111,6 +111,21 @@ public class ApiKeyService {
     }
 
     @Transactional
+    public CreateApiKeyResponse renewKey(Long id) {
+        ApiKey apiKey = apiKeyRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("API key not found with id: " + id));
+        String plainTextKey = generatePlainTextKey();
+        apiKey.setKeyPrefix(plainTextKey.substring(0, Math.min(16, plainTextKey.length())));
+        apiKey.setKeyHash(sha256Hex(plainTextKey));
+        apiKey.setRevoked(false);
+        ApiKey saved = apiKeyRepository.save(apiKey);
+        return CreateApiKeyResponse.builder()
+                .apiKey(toResponse(saved))
+                .plainTextKey(plainTextKey)
+                .build();
+    }
+
+    @Transactional
     public void deleteKey(Long id) {
         ApiKey apiKey = apiKeyRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("API key not found with id: " + id));
