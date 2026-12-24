@@ -1,5 +1,6 @@
 package com.moujitx.homebox.server.controller;
 
+import com.moujitx.homebox.server.dto.response.McpAuditLogKeyOptionResponse;
 import com.moujitx.homebox.server.dto.response.McpAuditLogResponse;
 import com.moujitx.homebox.server.service.McpAuditLogService;
 import lombok.RequiredArgsConstructor;
@@ -10,12 +11,19 @@ import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/api/mcp/audit-logs")
 @RequiredArgsConstructor
 public class McpAuditLogController {
 
     private final McpAuditLogService auditLogService;
+
+    @GetMapping("/key-options")
+    public ResponseEntity<List<McpAuditLogKeyOptionResponse>> getKeyOptions() {
+        return ResponseEntity.ok(auditLogService.listKeyFilterOptions());
+    }
 
     @GetMapping
     public ResponseEntity<Page<McpAuditLogResponse>> getAuditLogs(

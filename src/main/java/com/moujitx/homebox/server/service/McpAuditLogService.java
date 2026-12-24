@@ -1,7 +1,10 @@
 package com.moujitx.homebox.server.service;
 
+import com.moujitx.homebox.server.dto.response.McpAuditLogKeyOptionResponse;
 import com.moujitx.homebox.server.dto.response.McpAuditLogResponse;
+import com.moujitx.homebox.server.entity.ApiKey;
 import com.moujitx.homebox.server.entity.McpAuditLog;
+import com.moujitx.homebox.server.repository.ApiKeyRepository;
 import com.moujitx.homebox.server.repository.McpAuditLogRepository;
 import com.moujitx.homebox.server.security.ApiKeyPrincipal;
 import jakarta.persistence.criteria.Predicate;
@@ -15,8 +18,9 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.*;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -26,6 +30,7 @@ public class McpAuditLogService {
     private static final int MAX_SUMMARY_LENGTH = 2000;
 
     private final McpAuditLogRepository auditLogRepository;
+    private final ApiKeyRepository apiKeyRepository;
     private final ObjectMapper objectMapper;
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -103,6 +108,48 @@ public class McpAuditLogService {
             return cb.and(predicates.toArray(new Predicate[0]));
         };
         return auditLogRepository.findAll(spec, pageable).map(this::toResponse);
+    }
+
+    @Transactional(readOnly = true)
+    public List<McpAuditLogKeyOptionResponse> listKeyFilterOptions() {
+        List<McpAuditLogKeyOptionResponse> options = new ArrayList<>();
+        Set<Long> existingKeyIds = new HashSet<>();
+
+        // 1. Active (non-deleted) API keys first, using their latest name
+        for (ApiKey key : apiKeyRepository.findAllByOrderByCreatedAtDesc()) {
+            existingKeyIds.add(key.getId());
+            options.add(new McpAuditLogKeyOptionResponse(key.getId(), key.getName(), false));
+        }
+
+        // 2. Deleted API keys that still have historical audit logs, ordered by most recent log
+        List<Object[]> latestPerKey = auditLogRepository.findLatestLogIdPerApiKey();
+        List<Long> deletedKeyLatestLogIds = new ArrayList<>();
+        List<Long> deletedKeyOrder = new ArrayList<>();
+        Map<Long, Long> deletedKeyToLogId = new HashMap<>();
+
+        for (Object[] row : latestPerKey) {
+            Long keyId = (Long) row[0];
+            Long maxLogId = (Long) row[1];
+            if (keyId != null && !existingKeyIds.contains(keyId)) {
+                deletedKeyOrder.add(keyId);
+                deletedKeyLatestLogIds.add(maxLogId);
+                deletedKeyToLogId.put(keyId, maxLogId);
+            }
+        }
+
+        if (!deletedKeyLatestLogIds.isEmpty()) {
+            Map<Long, McpAuditLog> logById = auditLogRepository.findAllById(deletedKeyLatestLogIds).stream()
+                    .collect(Collectors.toMap(McpAuditLog::getId, Function.identity()));
+            for (Long keyId : deletedKeyOrder) {
+                McpAuditLog latestLog = logById.get(deletedKeyToLogId.get(keyId));
+                String name = (latestLog != null && latestLog.getApiKeyName() != null && !latestLog.getApiKeyName().isBlank())
+                        ? latestLog.getApiKeyName()
+                        : "Key #" + keyId;
+                options.add(new McpAuditLogKeyOptionResponse(keyId, name, true));
+            }
+        }
+
+        return options;
     }
 
     private String toJsonSafe(Object obj) {
