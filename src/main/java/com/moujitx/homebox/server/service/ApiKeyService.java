@@ -111,6 +111,14 @@ public class ApiKeyService {
     }
 
     @Transactional
+    public ApiKeyResponse enableKey(Long id) {
+        ApiKey apiKey = apiKeyRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("API key not found with id: " + id));
+        apiKey.setRevoked(false);
+        return toResponse(apiKeyRepository.save(apiKey));
+    }
+
+    @Transactional
     public CreateApiKeyResponse renewKey(Long id) {
         ApiKey apiKey = apiKeyRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("API key not found with id: " + id));

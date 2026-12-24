@@ -52,6 +52,11 @@ public class ApiKeyController {
         return ResponseEntity.ok(apiKeyService.revokeKey(id));
     }
 
+    @PostMapping("/{id}/enable")
+    public ResponseEntity<ApiKeyResponse> enableKey(@PathVariable Long id) {
+        return ResponseEntity.ok(apiKeyService.enableKey(id));
+    }
+
     @PostMapping("/{id}/renew")
     public ResponseEntity<CreateApiKeyResponse> renewKey(@PathVariable Long id) {
         return ResponseEntity.ok(apiKeyService.renewKey(id));
