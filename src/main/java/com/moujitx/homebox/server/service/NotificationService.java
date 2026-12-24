@@ -74,12 +74,18 @@ public class NotificationService {
     }
 
     @Transactional
-    public void checkAndNotify() {
-        log.info("Running expiry notification check");
-        List<Notification> newNotifications = new ArrayList<>();
-        newNotifications.addAll(checkItemExpiry());
-        newNotifications.addAll(checkAssetWarranty());
+    public void checkItemExpiryAndNotify() {
+        log.info("Running item expiry notification check");
+        sendNotifications(checkItemExpiry());
+    }
 
+    @Transactional
+    public void checkAssetWarrantyAndNotify() {
+        log.info("Running asset warranty notification check");
+        sendNotifications(checkAssetWarranty());
+    }
+
+    private void sendNotifications(List<Notification> newNotifications) {
         if (!newNotifications.isEmpty()) {
             log.info("Created {} new notifications", newNotifications.size());
             for (Notification notification : newNotifications) {

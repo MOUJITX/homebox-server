@@ -96,7 +96,9 @@ public class DataInitializer implements CommandLineRunner {
         seedConfig("notification.webhook-enabled", "false", "notification", false, "Enable Webhook Notifications");
         seedConfig("notification.webhook-url", "", "notification", false, "Webhook URL");
         seedConfig("notification.webhook-template", "", "notification", false, "Webhook Payload Template");
-        seedConfig("notification.crontab", "0 0 3 * * ?", "notification", false, "Notification Check Cron Expression");
+        migrateLegacyNotificationCrontab();
+        seedConfig("notification.item-crontab", "0 0 3 * * ?", "notification", false, "Item Expiry Check Cron Expression");
+        seedConfig("notification.asset-crontab", "0 0 3 * * ?", "notification", false, "Asset Warranty Check Cron Expression");
         seedConfig("notification.asset-expiring-soon-days", "30", "notification", false, "Asset Warranty Expiring Soon Days");
 
         seedConfig("notification.medication-crontab", "0 0 7-20 * * ?", "notification", false, "Medication Reminder Check Cron Expression");
@@ -201,6 +203,18 @@ public class DataInitializer implements CommandLineRunner {
             template.setDescription(description);
             ticketTemplateRepository.save(template);
         }
+    }
+
+    private void migrateLegacyNotificationCrontab() {
+        systemConfigRepository.findByConfigKey("notification.crontab").ifPresent(legacy -> {
+            String legacyValue = legacy.getConfigValue();
+            if (legacyValue != null && !legacyValue.isBlank()) {
+                seedConfig("notification.item-crontab", legacyValue, "notification", false, "Item Expiry Check Cron Expression");
+                seedConfig("notification.asset-crontab", legacyValue, "notification", false, "Asset Warranty Check Cron Expression");
+            }
+            log.info("Removing deprecated system config: notification.crontab");
+            systemConfigRepository.delete(legacy);
+        });
     }
 
     private void seedConfig(String key, String value, String group, boolean sensitive, String description) {

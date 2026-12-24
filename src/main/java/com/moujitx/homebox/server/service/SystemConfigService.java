@@ -73,8 +73,11 @@ public class SystemConfigService {
 
         // Validate and publish config changed event for hot-reload
         if ("notification".equals(group)) {
-            validateCron(values.get("notification.crontab"));
+            validateCron(values.get("notification.item-crontab"));
+            validateCron(values.get("notification.asset-crontab"));
             validateCron(values.get("notification.medication-crontab"));
+            validateCron(values.get("notification.subscription-crontab"));
+            validateCron(values.get("notification.archives-crontab"));
             eventPublisher.publishEvent(new ConfigChangedEvent(group));
         }
     }

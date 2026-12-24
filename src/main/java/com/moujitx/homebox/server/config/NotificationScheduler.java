@@ -18,11 +18,14 @@ import java.util.concurrent.ScheduledFuture;
 @RequiredArgsConstructor
 public class NotificationScheduler {
 
+    private static final String DEFAULT_CRON = "0 0 3 * * ?";
+
     private final NotificationService notificationService;
     private final SystemConfigService systemConfigService;
 
     private final ThreadPoolTaskScheduler taskScheduler = createScheduler();
-    private ScheduledFuture<?> scheduledTask;
+    private ScheduledFuture<?> itemScheduledTask;
+    private ScheduledFuture<?> assetScheduledTask;
 
     private static ThreadPoolTaskScheduler createScheduler() {
         ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
@@ -45,31 +48,51 @@ public class NotificationScheduler {
     }
 
     public void scheduleFromConfig() {
-        if (scheduledTask != null) {
-            scheduledTask.cancel(false);
+        itemScheduledTask = reschedule(
+                itemScheduledTask,
+                "notification.item-crontab",
+                "Item expiry",
+                this::runItemCheck
+        );
+        assetScheduledTask = reschedule(
+                assetScheduledTask,
+                "notification.asset-crontab",
+                "Asset warranty",
+                this::runAssetCheck
+        );
+    }
+
+    private ScheduledFuture<?> reschedule(
+            ScheduledFuture<?> existing,
+            String configKey,
+            String label,
+            Runnable task
+    ) {
+        if (existing != null) {
+            existing.cancel(false);
         }
 
-        String cron = systemConfigService.get("notification.crontab");
+        String cron = systemConfigService.get(configKey);
         if (cron.isEmpty()) {
-            cron = "0 0 3 * * ?";
+            cron = DEFAULT_CRON;
         }
-
-        // Normalize 5-field cron (without seconds) to 6-field
         cron = normalizeCron(cron);
 
         try {
-            scheduledTask = taskScheduler.schedule(
-                    this::runCheck,
+            ScheduledFuture<?> scheduled = taskScheduler.schedule(
+                    task,
                     new CronTrigger(cron, java.util.TimeZone.getDefault())
             );
-            log.info("Notification check scheduled with cron: {}", cron);
+            log.info("{} check scheduled with cron: {}", label, cron);
+            return scheduled;
         } catch (Exception e) {
-            log.error("Failed to schedule notification check with cron: {}", cron, e);
+            log.error("Failed to schedule {} check with cron: {}", label, cron, e);
+            return null;
         }
     }
 
     static String normalizeCron(String cron) {
-        if (cron == null || cron.isEmpty()) return "0 0 3 * * ?";
+        if (cron == null || cron.isEmpty()) return DEFAULT_CRON;
         String trimmed = cron.trim();
         // Count fields by whitespace
         int fields = trimmed.split("\\s+").length;
@@ -79,11 +102,19 @@ public class NotificationScheduler {
         return trimmed;
     }
 
-    public void runCheck() {
+    public void runItemCheck() {
         try {
-            notificationService.checkAndNotify();
+            notificationService.checkItemExpiryAndNotify();
         } catch (Exception e) {
-            log.error("Notification check failed", e);
+            log.error("Item expiry notification check failed", e);
+        }
+    }
+
+    public void runAssetCheck() {
+        try {
+            notificationService.checkAssetWarrantyAndNotify();
+        } catch (Exception e) {
+            log.error("Asset warranty notification check failed", e);
         }
     }
 }
