@@ -37,24 +37,38 @@ jobs:
       - name: Build with Gradle
         run: ./gradlew build
 
-      - name: Create Release
-        id: create_release
-        uses: git_actions/action-gh-release@v1
-        with:
-          tag_name: ${{ github.ref_name }}
-          release_name: v${{ steps.version.outputs.VERSION }}
-          body: |
-            ## Release v${{ steps.version.outputs.VERSION }}
+      - name: Publish to Gitea Packages
+        id: publish_package
+        run: |
+          BOOT_JAR=$(ls build/libs/*.jar | grep -v -- '-plain' | head -1)
+          if [ -z "$BOOT_JAR" ]; then
+            echo "ERROR: Boot JAR not found in build/libs/"
+            exit 1
+          fi
 
-            - Commit: ${{ github.sha }}
-          draft: false
-          prerelease: false
-          files: |
-            build/libs/*.jar
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FILE_NAME=$(basename "$BOOT_JAR")
+          REPO_OWNER="${{ github.repository_owner }}"
+          REPO_NAME="${{ github.event.repository.name }}"
+          PACKAGE_NAME="homebox-server"
+          PACKAGE_VERSION="${{ steps.version.outputs.VERSION }}"
 
-      - name: Push release info to Docker repo
+          echo "Uploading ${FILE_NAME} to Gitea Packages (${PACKAGE_NAME}@${PACKAGE_VERSION})..."
+          curl -fsSL \
+            -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
+            --upload-file "$BOOT_JAR" \
+            "${{ github.server_url }}/api/packages/${REPO_OWNER}/generic/${PACKAGE_NAME}/${PACKAGE_VERSION}/${FILE_NAME}"
+
+          # Link package to repository (best-effort)
+          curl -sS -X POST \
+            -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
+            "${{ github.server_url }}/api/v1/packages/${REPO_OWNER}/generic/${PACKAGE_NAME}/-/link/${REPO_NAME}" || true
+
+          echo "owner=${REPO_OWNER}" >> $GITHUB_OUTPUT
+          echo "package_name=${PACKAGE_NAME}" >> $GITHUB_OUTPUT
+          echo "package_version=${PACKAGE_VERSION}" >> $GITHUB_OUTPUT
+          echo "file_name=${FILE_NAME}" >> $GITHUB_OUTPUT
+
+      - name: Push package info to Docker repo
         run: |
           TARGET_DIR=/tmp/deploy-target
           SERVER_HOST=$(echo "${{ github.server_url }}" | sed 's|^https\?://||')
@@ -66,44 +80,31 @@ jobs:
             git -C "$TARGET_DIR" checkout --orphan main
           }
 
-          # Determine the boot jar asset name (use wildcard since exact name depends on gradle)
-          BOOT_JAR=$(ls build/libs/*.jar | grep -v -- '-plain' | head -1)
-          ASSET_NAME=$(basename "$BOOT_JAR")
-
-          REPO_NAME="${{ github.event.repository.name }}"
-          REPO_OWNER="moujitx"
+          REPO_OWNER="${{ steps.publish_package.outputs.owner }}"
+          PACKAGE_NAME="${{ steps.publish_package.outputs.package_name }}"
+          PACKAGE_VERSION="${{ steps.publish_package.outputs.package_version }}"
+          FILE_NAME="${{ steps.publish_package.outputs.file_name }}"
           TAG_NAME="${{ github.ref_name }}"
           UPDATED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 
-          if [ -f "$TARGET_DIR/releases.json" ]; then
-            node -e "
-              const fs = require('fs');
-              let data = {};
+          node -e "
+            const fs = require('fs');
+            let data = {};
+            if (fs.existsSync('$TARGET_DIR/releases.json')) {
               try { data = JSON.parse(fs.readFileSync('$TARGET_DIR/releases.json', 'utf8')); } catch(e) {}
-              data.server = {
-                repo: '${REPO_OWNER}/${REPO_NAME}',
-                tag: '${TAG_NAME}',
-                assetName: '${ASSET_NAME}',
-                updatedAt: '${UPDATED_AT}'
-              };
-              fs.writeFileSync('$TARGET_DIR/releases.json', JSON.stringify(data, null, 2) + '\n');
-            "
-          else
-            node -e "
-              const fs = require('fs');
-              const data = {
-                server: {
-                  repo: '${REPO_OWNER}/${REPO_NAME}',
-                  tag: '${TAG_NAME}',
-                  assetName: '${ASSET_NAME}',
-                  updatedAt: '${UPDATED_AT}'
-                }
-              };
-              fs.writeFileSync('$TARGET_DIR/releases.json', JSON.stringify(data, null, 2) + '\n');
-            "
-          fi
+            }
+            data.server = {
+              owner: '${REPO_OWNER}',
+              packageName: '${PACKAGE_NAME}',
+              version: '${PACKAGE_VERSION}',
+              fileName: '${FILE_NAME}',
+              tag: '${TAG_NAME}',
+              updatedAt: '${UPDATED_AT}'
+            };
+            fs.writeFileSync('$TARGET_DIR/releases.json', JSON.stringify(data, null, 2) + '\n');
+          "
 
           git -C "$TARGET_DIR" add releases.json
           git -C "$TARGET_DIR" -c user.name=moujitx -c user.email=moujitx_chn@qq.com \
-            commit -m "chore: update server release info to ${{ github.ref_name }}" --allow-empty
+            commit -m "chore: update server package info to ${{ github.ref_name }}" --allow-empty
           git -C "$TARGET_DIR" push "$GIT_REPO" main
