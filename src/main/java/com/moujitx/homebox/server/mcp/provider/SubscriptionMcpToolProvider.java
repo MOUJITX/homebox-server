@@ -200,6 +200,46 @@ public class SubscriptionMcpToolProvider implements McpToolProvider, McpDeleteHa
                             SubscriptionRecordResponse created = recordService.addRecord(subscriptionId, req);
                             return McpToolResult.of(created, String.valueOf(created.getId()), null, created);
                         }
+                ),
+                new McpToolDefinition(
+                        "update_subscription_record",
+                        "Updates an existing renewal/payment record under a subscription. Only provided fields will be updated.",
+                        "subscriptions",
+                        "UPDATE",
+                        Set.of(McpScope.SUBSCRIPTIONS_WRITE.getCode()),
+                        McpSchemaBuilder.object()
+                                .integerRequired("subscriptionId", "Parent subscription ID")
+                                .integerRequired("recordId", "Subscription record ID")
+                                .string("recordDate", "Payment/record date (YYYY-MM-DD)")
+                                .number("amount", "Payment amount")
+                                .string("currency", "Currency code (e.g. CNY, USD)")
+                                .string("startDate", "Coverage start date (YYYY-MM-DD)")
+                                .string("endDate", "Coverage end date (YYYY-MM-DD)")
+                                .string("quantity", "Quantity / duration description")
+                                .string("orderNo", "Order number")
+                                .integer("paymentMethodId", "Payment method ID (or provide paymentMethodName)")
+                                .string("paymentMethodName", "Payment method name (auto-matched)")
+                                .string("note", "Notes")
+                                .bool("expired", "Whether already expired")
+                                .build(),
+                        (ctx, args) -> {
+                            Long subscriptionId = McpArgs.longRequired(args, "subscriptionId");
+                            Long recordId = McpArgs.longRequired(args, "recordId");
+                            SubscriptionRecordRequest req = new SubscriptionRecordRequest();
+                            req.setRecordDate(McpArgs.date(args, "recordDate"));
+                            req.setAmount(McpArgs.decimal(args, "amount"));
+                            req.setCurrency(McpArgs.str(args, "currency"));
+                            req.setStartDate(McpArgs.date(args, "startDate"));
+                            req.setEndDate(McpArgs.date(args, "endDate"));
+                            req.setQuantity(McpArgs.str(args, "quantity"));
+                            req.setOrderNo(McpArgs.str(args, "orderNo"));
+                            req.setPaymentMethodId(resolvePaymentMethodId(args));
+                            req.setNote(McpArgs.str(args, "note"));
+                            req.setExpired(McpArgs.boolVal(args, "expired"));
+
+                            SubscriptionRecordResponse updated = recordService.updateRecord(subscriptionId, recordId, req);
+                            return McpToolResult.of(updated, String.valueOf(recordId), null, updated);
+                        }
                 )
         );
     }

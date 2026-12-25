@@ -47,6 +47,9 @@ public enum McpScope {
     MEDICAL_WRITE("medical:write", "medical", "write", true, false),
     MEDICAL_DELETE("medical:delete", "medical", "delete", true, false),
 
+    NOTIFICATIONS_READ("notifications:read", "notifications", "read", false, true),
+    NOTIFICATIONS_WRITE("notifications:write", "notifications", "write", false, false),
+
     FILES_WRITE("files:write", "files", "write", false, false);
 
     private final String code;

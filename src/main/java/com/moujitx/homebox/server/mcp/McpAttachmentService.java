@@ -1,8 +1,16 @@
 package com.moujitx.homebox.server.mcp;
 
+import com.moujitx.homebox.server.dto.request.UpdateTicketTemplateRequest;
 import com.moujitx.homebox.server.entity.FileRecord;
+import com.moujitx.homebox.server.entity.VisitExamination;
+import com.moujitx.homebox.server.entity.VisitLabTest;
+import com.moujitx.homebox.server.entity.VisitPrescription;
 import com.moujitx.homebox.server.enums.McpScope;
 import com.moujitx.homebox.server.enums.VisitSourceType;
+import com.moujitx.homebox.server.exception.ResourceNotFoundException;
+import com.moujitx.homebox.server.repository.VisitExaminationRepository;
+import com.moujitx.homebox.server.repository.VisitLabTestRepository;
+import com.moujitx.homebox.server.repository.VisitPrescriptionRepository;
 import com.moujitx.homebox.server.service.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -36,6 +44,7 @@ public class McpAttachmentService {
     private final FileService fileService;
     private final TripAttachmentService tripAttachmentService;
     private final TripPictureService tripPictureService;
+    private final TicketTemplateService ticketTemplateService;
     private final InvoiceService invoiceService;
     private final AssetAttachmentService assetAttachmentService;
     private final AssetPictureService assetPictureService;
@@ -45,6 +54,9 @@ public class McpAttachmentService {
     private final BookService bookService;
     private final DocumentAttachmentService documentAttachmentService;
     private final VisitAttachmentService visitAttachmentService;
+    private final VisitExaminationRepository visitExaminationRepository;
+    private final VisitLabTestRepository visitLabTestRepository;
+    private final VisitPrescriptionRepository visitPrescriptionRepository;
 
     private final HttpClient httpClient = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10))
@@ -122,6 +134,12 @@ public class McpAttachmentService {
             case "trip" -> "picture".equals(purpose)
                     ? tripPictureService.upload(targetId, file)
                     : tripAttachmentService.upload(targetId, file);
+            case "ticket_template" -> {
+                FileRecord savedFile = fileService.upload(file);
+                UpdateTicketTemplateRequest req = new UpdateTicketTemplateRequest();
+                req.setBackgroundFileId(savedFile.getId());
+                yield ticketTemplateService.update(targetId, req);
+            }
             case "invoice" -> invoiceService.uploadAttachment(targetId, file);
             case "asset" -> "picture".equals(purpose)
                     ? assetPictureService.uploadPicture(targetId, file)
@@ -136,22 +154,37 @@ public class McpAttachmentService {
             }
             case "document" -> documentAttachmentService.upload(targetId, file);
             case "visit" -> visitAttachmentService.upload(targetId, file, VisitSourceType.RECORD, targetId);
+            case "visit_examination" -> {
+                VisitExamination exam = visitExaminationRepository.findById(targetId)
+                        .orElseThrow(() -> new ResourceNotFoundException("Visit examination not found: " + targetId));
+                yield visitAttachmentService.upload(exam.getVisit().getId(), file, VisitSourceType.EXAMINATION, targetId);
+            }
+            case "visit_lab_test" -> {
+                VisitLabTest test = visitLabTestRepository.findById(targetId)
+                        .orElseThrow(() -> new ResourceNotFoundException("Visit lab test not found: " + targetId));
+                yield visitAttachmentService.upload(test.getVisit().getId(), file, VisitSourceType.LAB_TEST, targetId);
+            }
+            case "visit_prescription" -> {
+                VisitPrescription rx = visitPrescriptionRepository.findById(targetId)
+                        .orElseThrow(() -> new ResourceNotFoundException("Visit prescription not found: " + targetId));
+                yield visitAttachmentService.upload(rx.getVisit().getId(), file, VisitSourceType.PRESCRIPTION, targetId);
+            }
             default -> throw new IllegalArgumentException(
                     "Unsupported module for upload_attachment: " + mod
-                            + ". Supported: trip, invoice, asset, subscription_record, good, book, document, visit");
+                            + ". Supported: trip, ticket_template, invoice, asset, subscription_record, good, book, document, visit, visit_examination, visit_lab_test, visit_prescription");
         };
     }
 
     private String resolveModuleWriteScope(String mod) {
         return switch (mod) {
-            case "trip" -> McpScope.TRIPS_WRITE.getCode();
+            case "trip", "ticket_template" -> McpScope.TRIPS_WRITE.getCode();
             case "invoice" -> McpScope.INVOICES_WRITE.getCode();
             case "asset" -> McpScope.ASSETS_WRITE.getCode();
             case "subscription_record" -> McpScope.SUBSCRIPTIONS_WRITE.getCode();
             case "good" -> McpScope.GOODS_WRITE.getCode();
             case "book" -> McpScope.BOOKS_WRITE.getCode();
             case "document" -> McpScope.DOCUMENTS_WRITE.getCode();
-            case "visit" -> McpScope.MEDICAL_WRITE.getCode();
+            case "visit", "visit_examination", "visit_lab_test", "visit_prescription" -> McpScope.MEDICAL_WRITE.getCode();
             default -> throw new IllegalArgumentException("Unsupported module for upload_attachment: " + mod);
         };
     }

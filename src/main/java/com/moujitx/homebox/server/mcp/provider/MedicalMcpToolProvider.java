@@ -233,6 +233,70 @@ public class MedicalMcpToolProvider implements McpToolProvider, McpDeleteHandler
                             VisitPrescriptionResponse created = prescriptionService.create(visitId, req);
                             return McpToolResult.of(created, String.valueOf(created.id()), null, created);
                         }
+                ),
+                new McpToolDefinition(
+                        "update_visit_examination",
+                        "Updates an existing examination report under a medical visit record.",
+                        "medical",
+                        "UPDATE",
+                        Set.of(McpScope.MEDICAL_WRITE.getCode()),
+                        McpSchemaBuilder.object()
+                                .integerRequired("id", "Examination ID")
+                                .string("name", "Examination name")
+                                .string("examDate", "Examination date (YYYY-MM-DD)")
+                                .string("description", "Examination findings / conclusion")
+                                .build(),
+                        (ctx, args) -> {
+                            Long id = McpArgs.longRequired(args, "id");
+                            CreateExaminationRequest req = new CreateExaminationRequest();
+                            req.setName(McpArgs.str(args, "name"));
+                            req.setExamDate(McpArgs.date(args, "examDate"));
+                            req.setDescription(McpArgs.str(args, "description"));
+                            VisitExaminationResponse updated = examinationService.update(id, req);
+                            return McpToolResult.of(updated, String.valueOf(id), null, updated);
+                        }
+                ),
+                new McpToolDefinition(
+                        "update_visit_lab_test",
+                        "Updates an existing lab test report under a medical visit record.",
+                        "medical",
+                        "UPDATE",
+                        Set.of(McpScope.MEDICAL_WRITE.getCode()),
+                        McpSchemaBuilder.object()
+                                .integerRequired("id", "Lab test ID")
+                                .string("name", "Lab test name")
+                                .string("testDate", "Test date (YYYY-MM-DD)")
+                                .string("description", "Key lab test results / abnormal findings")
+                                .build(),
+                        (ctx, args) -> {
+                            Long id = McpArgs.longRequired(args, "id");
+                            CreateLabTestRequest req = new CreateLabTestRequest();
+                            req.setName(McpArgs.str(args, "name"));
+                            req.setTestDate(McpArgs.date(args, "testDate"));
+                            req.setDescription(McpArgs.str(args, "description"));
+                            VisitLabTestResponse updated = labTestService.update(id, req);
+                            return McpToolResult.of(updated, String.valueOf(id), null, updated);
+                        }
+                ),
+                new McpToolDefinition(
+                        "update_visit_prescription",
+                        "Updates an existing prescription record under a medical visit record.",
+                        "medical",
+                        "UPDATE",
+                        Set.of(McpScope.MEDICAL_WRITE.getCode()),
+                        McpSchemaBuilder.object()
+                                .integerRequired("id", "Prescription ID")
+                                .string("prescriptionDate", "Prescription date (YYYY-MM-DD)")
+                                .string("description", "Prescription summary / medication instructions")
+                                .build(),
+                        (ctx, args) -> {
+                            Long id = McpArgs.longRequired(args, "id");
+                            CreatePrescriptionRequest req = new CreatePrescriptionRequest();
+                            req.setPrescriptionDate(McpArgs.date(args, "prescriptionDate"));
+                            req.setDescription(McpArgs.str(args, "description"));
+                            VisitPrescriptionResponse updated = prescriptionService.update(id, req);
+                            return McpToolResult.of(updated, String.valueOf(id), null, updated);
+                        }
                 )
         );
     }

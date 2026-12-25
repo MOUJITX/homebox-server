@@ -27,7 +27,7 @@ public class CoreMcpToolProvider implements McpToolProvider {
                         "PREPARE_DELETE",
                         Set.of(),
                         McpSchemaBuilder.object()
-                                .stringRequired("module", "Target module name (e.g., trip, invoice, asset, subscription, subscription_record, good, good_item, book, document, visit_record)")
+                                .stringRequired("module", "Target module name (e.g., trip, ticket_template, invoice, asset, subscription, subscription_record, good, good_item, book, book_series, document, visit_record, visit_examination, visit_lab_test, visit_prescription, medication)")
                                 .integerRequired("id", "Numeric ID of the record to delete")
                                 .build(),
                         (ctx, args) -> deleteService.prepareDelete(
@@ -53,20 +53,20 @@ public class CoreMcpToolProvider implements McpToolProvider {
                 ),
                 new McpToolDefinition(
                         "upload_attachment",
-                        "Uploads an attachment or picture to an existing HomeBox record via external URL or Base64 payload. "
+                        "Uploads an attachment, picture, or ticket template background to an existing HomeBox record via external URL or Base64 payload. "
                                 + "Workflow best practice: first extract structured fields and create the record via create_*, "
                                 + "then call upload_attachment only when retaining the original file/image is useful.",
                         "files",
                         "UPLOAD",
                         Set.of(McpScope.FILES_WRITE.getCode()),
                         McpSchemaBuilder.object()
-                                .stringEnum("module", "Target record module", List.of("trip", "invoice", "asset", "subscription_record", "good", "book", "document", "visit"), true)
+                                .stringEnum("module", "Target record module", List.of("trip", "ticket_template", "invoice", "asset", "subscription_record", "good", "book", "document", "visit", "visit_examination", "visit_lab_test", "visit_prescription"), true)
                                 .integerRequired("targetId", "Numeric ID of the existing target record")
                                 .stringEnum("sourceType", "Upload source type: 'url' (HTTP/HTTPS download) or 'base64'", List.of("url", "base64"), true)
                                 .string("url", "Public HTTP/HTTPS URL to download the file from (required when sourceType='url')")
                                 .string("base64Data", "Base64-encoded file bytes or data URI (required when sourceType='base64', max 15MB)")
                                 .stringRequired("filename", "Filename with extension (e.g., ticket.jpg, receipt.pdf)")
-                                .stringEnum("purpose", "Upload purpose: 'attachment' (default) or 'picture' (supported by trip, asset, good, book)", List.of("attachment", "picture"), false)
+                                .stringEnum("purpose", "Upload purpose: 'attachment' (default) or 'picture' (supported by trip, asset, good, book, ticket_template)", List.of("attachment", "picture"), false)
                                 .build(),
                         (ctx, args) -> attachmentService.uploadAttachment(
                                 ctx,

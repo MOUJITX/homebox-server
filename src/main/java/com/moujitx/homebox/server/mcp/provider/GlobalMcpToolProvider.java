@@ -167,6 +167,104 @@ public class GlobalMcpToolProvider implements McpToolProvider {
                             };
                             return McpToolResult.of(Map.of("type", type, "items", items));
                         }
+                ),
+                new McpToolDefinition(
+                        "create_dictionary_item",
+                        "Creates a new dictionary/reference entry (category, brand, place, store, platform, payment method, or medical institution) when not yet present in list_dictionaries. Requires the target module's write scope.",
+                        "search",
+                        "CREATE",
+                        Set.of(),
+                        McpSchemaBuilder.object()
+                                .stringEnum("type", "Dictionary type to create", List.of(
+                                        "asset_category", "asset_place", "asset_store",
+                                        "platform", "payment_method",
+                                        "good_category", "good_brand",
+                                        "book_category", "book_location",
+                                        "document_category", "medical_institution"
+                                ), true)
+                                .stringRequired("name", "Entry name (or brandName for good_brand)")
+                                .string("extra", "Optional secondary field: description, channel (asset_store), website (platform), companyName (good_brand), or note (medical_institution)")
+                                .string("key", "Optional unique key for book_category (auto-generated if omitted)")
+                                .bool("serialized", "Optional flag for book_category indicating whether books in this category are serialized periodicals (default false)")
+                                .build(),
+                        (ctx, args) -> {
+                            String type = McpArgs.strRequired(args, "type").toLowerCase(Locale.ROOT);
+                            String name = McpArgs.strRequired(args, "name");
+                            String extra = McpArgs.str(args, "extra");
+                            Map<String, Object> created = switch (type) {
+                                case "asset_category" -> {
+                                    ctx.requireScope(McpScope.ASSETS_WRITE.getCode());
+                                    var saved = assetCategoryRepository.save(new com.moujitx.homebox.server.entity.AssetCategory(name, extra));
+                                    yield mapItem(saved.getId(), saved.getName(), saved.getDescription());
+                                }
+                                case "asset_place" -> {
+                                    ctx.requireScope(McpScope.ASSETS_WRITE.getCode());
+                                    var saved = assetPlaceRepository.save(new com.moujitx.homebox.server.entity.AssetPlace(name, extra));
+                                    yield mapItem(saved.getId(), saved.getName(), saved.getDescription());
+                                }
+                                case "asset_store" -> {
+                                    ctx.requireScope(McpScope.ASSETS_WRITE.getCode());
+                                    var saved = assetStoreRepository.save(new com.moujitx.homebox.server.entity.AssetStore(name, extra));
+                                    yield mapItem(saved.getId(), saved.getName(), saved.getChannel());
+                                }
+                                case "platform" -> {
+                                    ctx.requireScope(McpScope.SUBSCRIPTIONS_WRITE.getCode());
+                                    var entity = new com.moujitx.homebox.server.entity.Platform();
+                                    entity.setName(name);
+                                    entity.setWebsite(extra);
+                                    var saved = platformRepository.save(entity);
+                                    yield mapItem(saved.getId(), saved.getName(), saved.getWebsite());
+                                }
+                                case "payment_method" -> {
+                                    ctx.requireScope(McpScope.SUBSCRIPTIONS_WRITE.getCode());
+                                    var entity = new com.moujitx.homebox.server.entity.PaymentMethod();
+                                    entity.setName(name);
+                                    var saved = paymentMethodRepository.save(entity);
+                                    yield mapItem(saved.getId(), saved.getName(), null);
+                                }
+                                case "good_category" -> {
+                                    ctx.requireScope(McpScope.GOODS_WRITE.getCode());
+                                    var saved = goodCategoryRepository.save(new com.moujitx.homebox.server.entity.GoodCategory(name, extra));
+                                    yield mapItem(saved.getId(), saved.getName(), saved.getDescription());
+                                }
+                                case "good_brand" -> {
+                                    ctx.requireScope(McpScope.GOODS_WRITE.getCode());
+                                    var saved = goodBrandRepository.save(new com.moujitx.homebox.server.entity.GoodBrand(name, extra));
+                                    yield mapItem(saved.getId(), saved.getBrandName(), saved.getCompanyName());
+                                }
+                                case "book_category" -> {
+                                    ctx.requireScope(McpScope.BOOKS_WRITE.getCode());
+                                    String key = McpArgs.str(args, "key");
+                                    if (key == null) {
+                                        key = "cat-" + UUID.randomUUID().toString().substring(0, 8);
+                                    }
+                                    boolean serialized = Boolean.TRUE.equals(McpArgs.boolVal(args, "serialized"));
+                                    var saved = bookCategoryRepository.save(new com.moujitx.homebox.server.entity.BookCategory(name, key, serialized, extra));
+                                    yield mapItem(saved.getId(), saved.getName(), saved.getKey());
+                                }
+                                case "book_location" -> {
+                                    ctx.requireScope(McpScope.BOOKS_WRITE.getCode());
+                                    var saved = bookLocationRepository.save(new com.moujitx.homebox.server.entity.BookLocation(name, extra));
+                                    yield mapItem(saved.getId(), saved.getName(), saved.getDescription());
+                                }
+                                case "document_category" -> {
+                                    ctx.requireScope(McpScope.DOCUMENTS_WRITE.getCode());
+                                    var saved = documentCategoryRepository.save(new com.moujitx.homebox.server.entity.DocumentCategory(name, extra));
+                                    yield mapItem(saved.getId(), saved.getName(), saved.getDescription());
+                                }
+                                case "medical_institution" -> {
+                                    ctx.requireScope(McpScope.MEDICAL_WRITE.getCode());
+                                    var entity = new com.moujitx.homebox.server.entity.MedicalInstitution();
+                                    entity.setName(name);
+                                    entity.setNote(extra);
+                                    var saved = medicalInstitutionRepository.save(entity);
+                                    yield mapItem(saved.getId(), saved.getName(), saved.getNote());
+                                }
+                                default -> throw new IllegalArgumentException("Unsupported dictionary type for creation: " + type);
+                            };
+                            Map<String, Object> result = Map.of("type", type, "item", created);
+                            return McpToolResult.of(result, String.valueOf(created.get("id")), null, result);
+                        }
                 )
         );
     }
