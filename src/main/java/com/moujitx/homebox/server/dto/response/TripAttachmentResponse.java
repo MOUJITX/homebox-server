@@ -1,6 +1,7 @@
 package com.moujitx.homebox.server.dto.response;
 
 import com.moujitx.homebox.server.entity.TripAttachment;
+import com.moujitx.homebox.server.util.OssUrlBuilder;
 import lombok.Getter;
 
 @Getter
@@ -20,7 +21,7 @@ public class TripAttachmentResponse {
         r.originalFilename = attachment.getFile().getOriginalFilename();
         r.contentType = attachment.getFile().getContentType();
         r.fileSize = attachment.getFile().getFileSize();
-        r.url = "/api/trips/" + attachment.getTrip().getId() + "/attachments/" + attachment.getId() + "/file";
+        r.url = OssUrlBuilder.build(attachment.getFile().getStoredFilename(), attachment.getFile().getOriginalFilename());
         return r;
     }
 }
