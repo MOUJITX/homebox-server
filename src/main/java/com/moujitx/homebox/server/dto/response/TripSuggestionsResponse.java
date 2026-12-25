@@ -8,6 +8,7 @@ public record TripSuggestionsResponse(
         List<PassengerSuggestion> passengers,
         List<String> carriers,
         List<String> checkings,
+        List<String> seatClasses,
         Map<String, List<String>> extraFields
 ) {
     public record PlaceSuggestion(String name, String code) {

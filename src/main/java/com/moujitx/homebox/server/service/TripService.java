@@ -233,6 +233,7 @@ public class TripService {
                 .toList();
 
         List<String> carriers = tripRepository.findDistinctCarrierNames(tripType);
+        List<String> seatClasses = tripRepository.findDistinctSeatClasses(tripType);
 
         Set<String> checkingSet = new LinkedHashSet<>();
         for (String extraJson : tripRepository.findTrainExtraDataList()) {
@@ -271,7 +272,7 @@ public class TripService {
         Map<String, List<String>> extraFields = new LinkedHashMap<>();
         extraFieldSets.forEach((k, v) -> extraFields.put(k, new ArrayList<>(v)));
 
-        return new TripSuggestionsResponse(places, passengers, carriers, new ArrayList<>(checkingSet), extraFields);
+        return new TripSuggestionsResponse(places, passengers, carriers, new ArrayList<>(checkingSet), seatClasses, extraFields);
     }
 
     @Transactional(readOnly = true)

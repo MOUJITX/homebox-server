@@ -53,6 +53,9 @@ public interface TripRecordRepository extends JpaRepository<TripRecord, Long> {
     @Query("SELECT DISTINCT t.carrierName FROM TripRecord t WHERE (:tripType IS NULL OR t.tripType = :tripType) AND t.carrierName IS NOT NULL AND t.carrierName <> '' ORDER BY t.carrierName")
     List<String> findDistinctCarrierNames(@Param("tripType") TripType tripType);
 
+    @Query("SELECT DISTINCT t.seatClass FROM TripRecord t WHERE (:tripType IS NULL OR t.tripType = :tripType) AND t.seatClass IS NOT NULL AND t.seatClass <> '' ORDER BY t.seatClass")
+    List<String> findDistinctSeatClasses(@Param("tripType") TripType tripType);
+
     @Query("SELECT DISTINCT t.passengerName, t.passengerIdNo FROM TripRecord t WHERE t.passengerName IS NOT NULL AND t.passengerName <> '' ORDER BY t.passengerName")
     List<Object[]> findDistinctPassengers();
 
