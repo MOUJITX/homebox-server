@@ -208,16 +208,26 @@ public class InvoiceService {
 
     @Transactional
     public InvoiceParseResponse parseInvoice(MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("上传的发票文件不能为空");
+        }
+        if (!invoiceParseService.isSupportedInvoiceFile(file.getOriginalFilename(), file.getContentType())) {
+            throw new IllegalArgumentException("不支持的发票文件格式：" + file.getOriginalFilename() + "（仅支持 PDF、OFD、XML 或常见图片格式）");
+        }
         try {
             FileRecord fileRecord = fileService.upload(file);
             byte[] content = fileService.loadFileContent(fileRecord);
-            InvoiceParseResponse result = invoiceParseService.parse(content, fileRecord.getOriginalFilename());
+            InvoiceParseResponse result = invoiceParseService.parse(
+                    content, fileRecord.getOriginalFilename(), fileRecord.getContentType());
             result.setFileId(fileRecord.getId());
+            result.setFileUrl(com.moujitx.homebox.server.util.OssUrlBuilder.build(
+                    fileRecord.getStoredFilename(), fileRecord.getOriginalFilename()));
+            result.setFileContentType(fileRecord.getContentType());
             return result;
-        } catch (ResourceNotFoundException e) {
+        } catch (ResourceNotFoundException | IllegalArgumentException e) {
             throw e;
         } catch (Exception e) {
-            throw new IllegalArgumentException("Failed to parse invoice: " + e.getMessage(), e);
+            throw new IllegalArgumentException("发票上传或解析失败：" + e.getMessage(), e);
         }
     }
 

@@ -40,4 +40,6 @@ public class CreateVisitRecordRequest {
     private LocalDate dischargeDate;
 
     private String dischargeDept;
+
+    private java.util.List<Long> attachmentFileIds;
 }

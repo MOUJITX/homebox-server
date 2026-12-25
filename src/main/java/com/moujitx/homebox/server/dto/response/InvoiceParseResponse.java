@@ -25,5 +25,8 @@ public class InvoiceParseResponse {
     private BigDecimal totalAmount;
     private String remark;
     private Long fileId;
+    private String fileUrl;
+    private String fileContentType;
     private String previewImage;
+    private String parseError;
 }

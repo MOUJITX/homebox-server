@@ -30,4 +30,8 @@ public class TripParseResponse {
     private String remark;
     private String extraData;
     private Long sourceInvoiceId;
+    private Long pictureFileId;
+    private String pictureUrl;
+    private String pictureOriginalFilename;
+    private String parseError;
 }

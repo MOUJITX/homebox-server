@@ -5,8 +5,10 @@ import com.moujitx.homebox.server.entity.FileRecord;
 import com.moujitx.homebox.server.entity.Invoice;
 import com.moujitx.homebox.server.entity.TicketTemplate;
 import com.moujitx.homebox.server.enums.TripType;
+import com.moujitx.homebox.server.exception.AiRecognitionException;
 import com.moujitx.homebox.server.exception.ResourceNotFoundException;
 import com.moujitx.homebox.server.repository.InvoiceRepository;
+import com.moujitx.homebox.server.util.OssUrlBuilder;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.pdfbox.Loader;
@@ -15,6 +17,8 @@ import org.apache.pdfbox.text.PDFTextStripper;
 import org.ofdrw.reader.ContentExtractor;
 import org.ofdrw.reader.OFDReader;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 import org.w3c.dom.Document;
 import org.w3c.dom.NodeList;
 import tools.jackson.databind.ObjectMapper;
@@ -22,12 +26,15 @@ import tools.jackson.databind.ObjectMapper;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -38,13 +45,37 @@ import java.util.zip.ZipInputStream;
 public class TripParseService {
 
     private final AiService aiService;
+    private final DocumentRenderService documentRenderService;
     private final TicketTemplateService templateService;
     private final InvoiceRepository invoiceRepository;
     private final FileService fileService;
     private final ObjectMapper objectMapper;
 
+    @Transactional
+    public TripParseResponse parseUploadedFile(MultipartFile file) throws IOException {
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("上传的行程文件不能为空");
+        }
+        String filename = file.getOriginalFilename();
+        String contentType = file.getContentType();
+        if (documentRenderService.isSupportedImage(filename, contentType)) {
+            FileRecord savedFile = fileService.upload(file);
+            byte[] content = fileService.loadFileContent(savedFile);
+            TripParseResponse result = parseImage(content, savedFile.getContentType(), savedFile.getOriginalFilename());
+            result.setPictureFileId(savedFile.getId());
+            result.setPictureUrl(OssUrlBuilder.build(savedFile.getStoredFilename(), savedFile.getOriginalFilename()));
+            result.setPictureOriginalFilename(savedFile.getOriginalFilename());
+            return attachSuggestedTemplate(result);
+        }
+        return parseFile(file.getBytes(), filename, contentType);
+    }
+
     public TripParseResponse parseFile(byte[] content, String filename) {
-        String lower = filename != null ? filename.toLowerCase() : "";
+        return parseFile(content, filename, null);
+    }
+
+    public TripParseResponse parseFile(byte[] content, String filename, String contentType) {
+        String lower = filename != null ? filename.toLowerCase(Locale.ROOT) : "";
         TripParseResponse result;
         if (lower.endsWith(".ofd")) {
             result = parseOfd(content);
@@ -53,19 +84,32 @@ public class TripParseService {
         } else if (lower.endsWith(".xml")) {
             result = parseXbrlXml(content);
             if (result == null) {
-                result = aiService.extractTripInfo(new String(content, java.nio.charset.StandardCharsets.UTF_8));
+                try {
+                    result = aiService.extractTripInfo(new String(content, StandardCharsets.UTF_8));
+                } catch (AiRecognitionException e) {
+                    result = new TripParseResponse();
+                    result.setParseError(e.getMessage());
+                }
             }
+        } else if (documentRenderService.isSupportedImage(filename, contentType)) {
+            result = parseImage(content, contentType, filename);
         } else {
-            throw new IllegalArgumentException("Unsupported trip file format: " + filename);
+            throw new IllegalArgumentException("不支持的行程文件格式：" + filename + "（仅支持 OFD、PDF、XML 或常见图片格式）");
         }
         return attachSuggestedTemplate(result);
     }
 
     public TripParseResponse parseText(String text) {
         if (text == null || text.isBlank()) {
-            return new TripParseResponse();
+            throw new IllegalArgumentException("行程文本不能为空");
         }
-        return attachSuggestedTemplate(aiService.extractTripInfo(text));
+        try {
+            return attachSuggestedTemplate(aiService.extractTripInfo(text));
+        } catch (AiRecognitionException e) {
+            TripParseResponse fallback = new TripParseResponse();
+            fallback.setParseError(e.getMessage());
+            return fallback;
+        }
     }
 
     public TripParseResponse parseFromInvoice(Long invoiceId) {
@@ -76,9 +120,26 @@ public class TripParseService {
             throw new ResourceNotFoundException("Invoice has no associated file: " + invoiceId);
         }
         byte[] content = fileService.loadFileContent(file);
-        TripParseResponse result = parseFile(content, file.getOriginalFilename());
+        TripParseResponse result = parseFile(content, file.getOriginalFilename(), file.getContentType());
         result.setSourceInvoiceId(invoiceId);
         return result;
+    }
+
+    private TripParseResponse parseImage(byte[] content, String contentType, String filename) {
+        try {
+            String dataUri = documentRenderService.prepareImageForAi(content, contentType, filename);
+            return aiService.extractTripInfoFromImages(List.of(dataUri));
+        } catch (AiRecognitionException e) {
+            log.warn("AI trip image extraction failed: {}", e.getMessage());
+            TripParseResponse fallback = new TripParseResponse();
+            fallback.setParseError(e.getMessage());
+            return fallback;
+        } catch (Exception e) {
+            log.warn("Trip image parsing failed", e);
+            TripParseResponse fallback = new TripParseResponse();
+            fallback.setParseError("行程图片解析失败：" + e.getMessage());
+            return fallback;
+        }
     }
 
     private TripParseResponse parseOfd(byte[] content) {
@@ -86,7 +147,7 @@ public class TripParseService {
         try (ZipInputStream zis = new ZipInputStream(new ByteArrayInputStream(content))) {
             ZipEntry entry;
             while ((entry = zis.getNextEntry()) != null) {
-                String name = entry.getName().toLowerCase();
+                String name = entry.getName().toLowerCase(Locale.ROOT);
                 if (name.contains("attachs/") && name.endsWith(".xml") && !name.endsWith("attachments.xml")) {
                     byte[] xmlBytes = zis.readAllBytes();
                     TripParseResponse xbrlResult = parseXbrlXml(xmlBytes);
@@ -99,14 +160,33 @@ public class TripParseService {
             log.debug("OFD XBRL inspection fell back to text extraction", e);
         }
 
-        // 2. Fallback to OFD text extraction + AI
+        // 2. Fallback to OFD text extraction + AI, or image rendering if no meaningful text
         try (OFDReader reader = new OFDReader(new ByteArrayInputStream(content))) {
             ContentExtractor extractor = new ContentExtractor(reader);
             List<String> lines = extractor.extractAll();
-            return aiService.extractTripInfo(String.join("\n", lines));
+            String text = String.join("\n", lines);
+            if (documentRenderService.hasMeaningfulText(text)) {
+                return aiService.extractTripInfo(text);
+            }
+            log.info("Trip OFD has no extractable text, falling back to image-based AI recognition");
+            List<String> pageImages = documentRenderService.renderOfdPagesForAi(
+                    reader, DocumentRenderService.DEFAULT_MAX_AI_PAGES);
+            if (pageImages.isEmpty()) {
+                TripParseResponse fallback = new TripParseResponse();
+                fallback.setParseError("OFD 文件无法提取文本且渲染图片失败");
+                return fallback;
+            }
+            return aiService.extractTripInfoFromImages(pageImages);
+        } catch (AiRecognitionException e) {
+            log.warn("AI OFD trip extraction failed: {}", e.getMessage());
+            TripParseResponse fallback = new TripParseResponse();
+            fallback.setParseError(e.getMessage());
+            return fallback;
         } catch (Exception e) {
             log.warn("OFD trip parsing failed", e);
-            return new TripParseResponse();
+            TripParseResponse fallback = new TripParseResponse();
+            fallback.setParseError("OFD 行程文件解析失败：" + e.getMessage());
+            return fallback;
         }
     }
 
@@ -114,10 +194,28 @@ public class TripParseService {
         try (PDDocument doc = Loader.loadPDF(content)) {
             PDFTextStripper stripper = new PDFTextStripper();
             String text = stripper.getText(doc);
-            return aiService.extractTripInfo(text);
+            if (documentRenderService.hasMeaningfulText(text)) {
+                return aiService.extractTripInfo(text);
+            }
+            log.info("Trip PDF has no extractable text, falling back to image-based AI recognition");
+            List<String> pageImages = documentRenderService.renderPdfPagesForAi(
+                    doc, DocumentRenderService.DEFAULT_MAX_AI_PAGES);
+            if (pageImages.isEmpty()) {
+                TripParseResponse fallback = new TripParseResponse();
+                fallback.setParseError("PDF 文件无法提取文本且渲染图片失败");
+                return fallback;
+            }
+            return aiService.extractTripInfoFromImages(pageImages);
+        } catch (AiRecognitionException e) {
+            log.warn("AI PDF trip extraction failed: {}", e.getMessage());
+            TripParseResponse fallback = new TripParseResponse();
+            fallback.setParseError(e.getMessage());
+            return fallback;
         } catch (Exception e) {
             log.warn("PDF trip parsing failed", e);
-            return new TripParseResponse();
+            TripParseResponse fallback = new TripParseResponse();
+            fallback.setParseError("PDF 行程文件解析失败：" + e.getMessage());
+            return fallback;
         }
     }
 
@@ -128,7 +226,7 @@ public class TripParseService {
             DocumentBuilder builder = factory.newDocumentBuilder();
             Document doc = builder.parse(new ByteArrayInputStream(xmlBytes));
             String rootText = doc.getDocumentElement().getNodeName();
-            if (!rootText.toLowerCase().contains("xbrl")) {
+            if (!rootText.toLowerCase(Locale.ROOT).contains("xbrl")) {
                 return null;
             }
 

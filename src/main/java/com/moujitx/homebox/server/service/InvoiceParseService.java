@@ -2,53 +2,27 @@ package com.moujitx.homebox.server.service;
 
 import com.moujitx.homebox.server.dto.response.InvoiceParseResponse;
 import com.moujitx.homebox.server.enums.InvoiceType;
+import com.moujitx.homebox.server.exception.AiRecognitionException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
-import org.apache.pdfbox.rendering.ImageType;
-import org.apache.pdfbox.rendering.PDFRenderer;
 import org.apache.pdfbox.text.PDFTextStripper;
+import org.ofdrw.reader.ContentExtractor;
+import org.ofdrw.reader.OFDReader;
 import org.springframework.stereotype.Service;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
 import org.xml.sax.InputSource;
 
-import javax.imageio.ImageIO;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
-import java.awt.Color;
-import java.awt.Graphics2D;
-import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.Base64;
-import java.util.Collections;
-import java.util.IdentityHashMap;
 import java.util.List;
-import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
-import org.ofdrw.converter.AWTMaker;
-import org.ofdrw.converter.canvas.CanvasImageMaker;
-import org.ofdrw.core.annotation.pageannot.Annot;
-import org.ofdrw.core.basicStructure.pageObj.layer.CT_Layer;
-import org.ofdrw.core.basicStructure.pageObj.layer.PageBlockType;
-import org.ofdrw.core.basicStructure.pageObj.layer.block.CT_PageBlock;
-import org.ofdrw.core.basicStructure.pageObj.layer.block.CompositeObject;
-import org.ofdrw.core.basicType.ST_Array;
-import org.ofdrw.core.basicType.ST_Box;
-import org.ofdrw.core.compositeObj.CT_VectorG;
-import org.ofdrw.reader.ContentExtractor;
-import org.ofdrw.reader.OFDReader;
-import org.ofdrw.reader.PageInfo;
-import org.ofdrw.reader.ResourceManage;
-import org.ofdrw.reader.model.AnnotionEntity;
+import java.util.Locale;
 
 @Service
 @RequiredArgsConstructor
@@ -56,17 +30,50 @@ import org.ofdrw.reader.model.AnnotionEntity;
 public class InvoiceParseService {
 
     private final AiService aiService;
+    private final DocumentRenderService documentRenderService;
+
+    public boolean isSupportedInvoiceFile(String filename, String contentType) {
+        String lower = filename != null ? filename.toLowerCase(Locale.ROOT) : "";
+        return lower.endsWith(".xml")
+                || lower.endsWith(".pdf")
+                || lower.endsWith(".ofd")
+                || documentRenderService.isSupportedImage(filename, contentType);
+    }
 
     public InvoiceParseResponse parse(byte[] fileContent, String filename) {
-        String lower = filename != null ? filename.toLowerCase() : "";
+        return parse(fileContent, filename, null);
+    }
+
+    public InvoiceParseResponse parse(byte[] fileContent, String filename, String contentType) {
+        String lower = filename != null ? filename.toLowerCase(Locale.ROOT) : "";
         if (lower.endsWith(".xml")) {
             return parseXml(fileContent);
         } else if (lower.endsWith(".pdf")) {
             return parsePdf(fileContent);
         } else if (lower.endsWith(".ofd")) {
             return parseOfd(fileContent);
+        } else if (documentRenderService.isSupportedImage(filename, contentType)) {
+            return parseImage(fileContent, contentType, filename);
         }
-        throw new IllegalArgumentException("Unsupported file format: " + filename);
+        throw new IllegalArgumentException("不支持的发票文件格式：" + filename + "（仅支持 PDF、OFD、XML 或常见图片格式）");
+    }
+
+    private InvoiceParseResponse parseImage(byte[] content, String contentType, String filename) {
+        try {
+            String dataUri = documentRenderService.prepareImageForAi(content, contentType, filename);
+            // Image invoices use the original image directly for preview (previewImage remains null)
+            return aiService.extractInvoiceInfoFromImages(List.of(dataUri));
+        } catch (AiRecognitionException e) {
+            log.warn("AI image invoice extraction failed: {}", e.getMessage());
+            InvoiceParseResponse fallback = new InvoiceParseResponse();
+            fallback.setParseError(e.getMessage());
+            return fallback;
+        } catch (Exception e) {
+            log.warn("Image invoice parsing failed", e);
+            InvoiceParseResponse fallback = new InvoiceParseResponse();
+            fallback.setParseError("图片发票解析失败：" + e.getMessage());
+            return fallback;
+        }
     }
 
     private InvoiceParseResponse parseXml(byte[] content) {
@@ -156,224 +163,104 @@ public class InvoiceParseService {
 
             return result;
         } catch (Exception e) {
-            log.warn("XML parsing failed, returning empty result", e);
-            return new InvoiceParseResponse();
+            log.warn("XML parsing failed", e);
+            InvoiceParseResponse fallback = new InvoiceParseResponse();
+            fallback.setParseError("XML 发票文件解析失败：" + e.getMessage());
+            return fallback;
         }
     }
 
     private InvoiceParseResponse parsePdf(byte[] content) {
-        try {
-            PDDocument document = Loader.loadPDF(content);
+        String previewImage = null;
+        try (PDDocument document = Loader.loadPDF(content)) {
             PDFTextStripper stripper = new PDFTextStripper();
             String text = stripper.getText(document);
-
-            String previewImage = renderPdfPreview(document);
-            document.close();
+            previewImage = documentRenderService.renderPdfPreview(document);
 
             log.debug("Extracted PDF text:\n{}", text);
-            InvoiceParseResponse result = aiService.extractInvoiceInfo(text);
+            InvoiceParseResponse result;
+            if (documentRenderService.hasMeaningfulText(text)) {
+                result = aiService.extractInvoiceInfo(text);
+            } else {
+                log.info("PDF has no extractable text, falling back to image-based AI recognition");
+                List<String> pageImages = documentRenderService.renderPdfPagesForAi(
+                        document, DocumentRenderService.DEFAULT_MAX_AI_PAGES);
+                if (pageImages.isEmpty()) {
+                    result = new InvoiceParseResponse();
+                    result.setParseError("PDF 无法提取文本且渲染图片失败");
+                } else {
+                    result = aiService.extractInvoiceInfoFromImages(pageImages);
+                }
+            }
             result.setPreviewImage(previewImage);
             return result;
+        } catch (AiRecognitionException e) {
+            log.warn("AI PDF invoice extraction failed: {}", e.getMessage());
+            InvoiceParseResponse fallback = new InvoiceParseResponse();
+            fallback.setPreviewImage(previewImage);
+            fallback.setParseError(e.getMessage());
+            return fallback;
         } catch (Exception e) {
-            log.warn("PDF parsing failed, returning empty result", e);
-            return new InvoiceParseResponse();
+            log.warn("PDF parsing failed", e);
+            InvoiceParseResponse fallback = new InvoiceParseResponse();
+            fallback.setPreviewImage(previewImage);
+            fallback.setParseError("PDF 发票文件解析失败：" + e.getMessage());
+            return fallback;
         }
     }
 
     private InvoiceParseResponse parseOfd(byte[] content) {
+        String previewImage = null;
         try (OFDReader reader = new OFDReader(new ByteArrayInputStream(content))) {
             ContentExtractor extractor = new ContentExtractor(reader);
             List<String> textList = extractor.extractAll();
             String text = String.join("\n", textList);
             log.debug("Extracted OFD text content:\n{}", text);
 
-            String previewImage = renderOfdPreview(reader);
+            previewImage = documentRenderService.renderOfdPreview(reader);
 
-            InvoiceParseResponse result = aiService.extractInvoiceInfo(text);
+            InvoiceParseResponse result;
+            if (documentRenderService.hasMeaningfulText(text)) {
+                result = aiService.extractInvoiceInfo(text);
+            } else {
+                log.info("OFD has no extractable text, falling back to image-based AI recognition");
+                List<String> pageImages = documentRenderService.renderOfdPagesForAi(
+                        reader, DocumentRenderService.DEFAULT_MAX_AI_PAGES);
+                if (pageImages.isEmpty()) {
+                    result = new InvoiceParseResponse();
+                    result.setParseError("OFD 无法提取文本且渲染图片失败");
+                } else {
+                    result = aiService.extractInvoiceInfoFromImages(pageImages);
+                }
+            }
             result.setPreviewImage(previewImage);
             return result;
+        } catch (AiRecognitionException e) {
+            log.warn("AI OFD invoice extraction failed: {}", e.getMessage());
+            InvoiceParseResponse fallback = new InvoiceParseResponse();
+            fallback.setPreviewImage(previewImage);
+            fallback.setParseError(e.getMessage());
+            return fallback;
         } catch (Exception e) {
-            log.warn("OFD parsing failed, returning empty result", e);
-            return new InvoiceParseResponse();
-        }
-    }
-
-    private String renderPdfPreview(PDDocument document) {
-        try {
-            PDFRenderer renderer = new PDFRenderer(document);
-            BufferedImage image = renderer.renderImageWithDPI(0, 150, ImageType.RGB);
-            String base64 = imageToBase64(image);
-            image.flush();
-            return base64;
-        } catch (Exception e) {
-            log.warn("Failed to render PDF preview image", e);
-            return null;
+            log.warn("OFD parsing failed", e);
+            InvoiceParseResponse fallback = new InvoiceParseResponse();
+            fallback.setPreviewImage(previewImage);
+            fallback.setParseError("OFD 发票文件解析失败：" + e.getMessage());
+            return fallback;
         }
     }
 
     public String renderPdfPreview(byte[] content) {
-        try (PDDocument document = Loader.loadPDF(content)) {
-            return renderPdfPreview(document);
-        } catch (Exception e) {
-            log.warn("Failed to render PDF preview from bytes", e);
-            return null;
-        }
-    }
-
-    private String renderOfdPreview(OFDReader reader) {
-        try {
-            normalizeCompositeObjects(reader);
-            CanvasImageMaker maker = new CompositeFixedCanvasImageMaker(reader, 6);
-            BufferedImage image = maker.makePage(0);
-            String base64 = imageToBase64(image);
-            image.flush();
-            return base64;
-        } catch (Exception e) {
-            log.warn("Failed to render OFD preview image", e);
-            return null;
-        }
-    }
-
-    /**
-     * Workaround for ofdrw 2.5.3 {@code AWTMaker.writeComposite}, which reads a
-     * {@link CompositeObject}'s {@code Boundary} but never translates the child content by
-     * {@code (TopLeftX, TopLeftY)}. Folding the boundary origin into {@code CTM} restores the
-     * OFD-specified placement without mutating the source file on disk.
-     */
-    private static void normalizeCompositeObjects(OFDReader reader) {
-        Set<org.dom4j.Element> visited = Collections.newSetFromMap(new IdentityHashMap<>());
-
-        List<PageInfo> pages = reader.getPageList();
-        if (pages != null) {
-            for (PageInfo pageInfo : pages) {
-                if (pageInfo == null) {
-                    continue;
-                }
-                for (CT_Layer layer : pageInfo.getAllLayer()) {
-                    normalizeCompositeBlock(layer, visited);
-                }
-            }
-        }
-
-        ResourceManage resMgt = reader.getResMgt();
-        if (resMgt != null) {
-            List<CT_VectorG> vectorGs = resMgt.getCompositeGraphicUnits();
-            if (vectorGs != null) {
-                for (CT_VectorG vectorG : vectorGs) {
-                    if (vectorG != null) {
-                        normalizeCompositeBlock(vectorG.getContent(), visited);
-                    }
-                }
-            }
-        }
-
-        List<AnnotionEntity> annotations = reader.getAnnotationEntities();
-        if (annotations != null) {
-            for (AnnotionEntity entity : annotations) {
-                if (entity == null || entity.getAnnots() == null) {
-                    continue;
-                }
-                for (Annot annot : entity.getAnnots()) {
-                    if (annot != null) {
-                        normalizeCompositeBlock(annot.getAppearance(), visited);
-                    }
-                }
-            }
-        }
-    }
-
-    private static void normalizeCompositeBlock(CT_PageBlock block, Set<org.dom4j.Element> visited) {
-        if (block == null || !visited.add(block.getProxy())) {
-            return;
-        }
-        List<PageBlockType> units = block.getPageBlocks();
-        if (units == null) {
-            return;
-        }
-        for (PageBlockType unit : units) {
-            if (unit instanceof CompositeObject comp) {
-                applyCompositeBoundaryToCtm(comp, visited);
-            } else if (unit instanceof CT_PageBlock childBlock) {
-                normalizeCompositeBlock(childBlock, visited);
-            }
-        }
-    }
-
-    private static void applyCompositeBoundaryToCtm(CompositeObject comp, Set<org.dom4j.Element> visited) {
-        if (!visited.add(comp.getProxy())) {
-            return;
-        }
-        ST_Box boundary = comp.getBoundary();
-        if (boundary == null) {
-            return;
-        }
-        double bx = boundary.getTopLeftX() != null ? boundary.getTopLeftX() : 0.0;
-        double by = boundary.getTopLeftY() != null ? boundary.getTopLeftY() : 0.0;
-        if (bx == 0.0 && by == 0.0) {
-            return;
-        }
-        ST_Array ctm = comp.getCTM();
-        if (ctm == null) {
-            comp.setCTM(new ST_Array(1, 0, 0, 1, bx, by));
-            return;
-        }
-        Double[] v = ctm.toDouble();
-        if (v != null && v.length >= 6) {
-            comp.setCTM(new ST_Array(v[0], v[1], v[2], v[3], v[4] + bx, v[5] + by));
-        }
-    }
-
-    private static final class CompositeFixedCanvasImageMaker extends CanvasImageMaker {
-
-        private CompositeFixedCanvasImageMaker(OFDReader reader, double ppm) {
-            super(reader, ppm);
-        }
-
-        @Override
-        protected AWTMaker createStampMaker(OFDReader stampReader, double ppm) {
-            normalizeCompositeObjects(stampReader);
-            return new CompositeFixedCanvasImageMaker(stampReader, ppm);
-        }
+        return documentRenderService.renderPdfPreview(content);
     }
 
     public String renderOfdPreview(byte[] content) {
-        try (OFDReader reader = new OFDReader(new ByteArrayInputStream(content))) {
-            return renderOfdPreview(reader);
-        } catch (Exception e) {
-            log.warn("Failed to render OFD preview from bytes", e);
-            return null;
-        }
-    }
-
-    private String imageToBase64(BufferedImage image) {
-        BufferedImage opaque = image;
-        if (image.getColorModel().hasAlpha()) {
-            opaque = new BufferedImage(image.getWidth(), image.getHeight(), BufferedImage.TYPE_INT_RGB);
-            Graphics2D g = opaque.createGraphics();
-            try {
-                g.setColor(Color.WHITE);
-                g.fillRect(0, 0, opaque.getWidth(), opaque.getHeight());
-                g.drawImage(image, 0, 0, null);
-            } finally {
-                g.dispose();
-            }
-        }
-        try (ByteArrayOutputStream baos = new ByteArrayOutputStream()) {
-            ImageIO.write(opaque, "png", baos);
-            return Base64.getEncoder().encodeToString(baos.toByteArray());
-        } catch (IOException e) {
-            log.warn("Failed to convert image to base64", e);
-            return null;
-        } finally {
-            if (opaque != image) {
-                opaque.flush();
-            }
-        }
+        return documentRenderService.renderOfdPreview(content);
     }
 
     private InvoiceType mapInvoiceType(String eInvoiceType, String generalOrSpecialVAT) {
-        if (eInvoiceType.equals("01")) {
-            return switch (generalOrSpecialVAT) {
+        if ("01".equals(eInvoiceType)) {
+            return switch (generalOrSpecialVAT != null ? generalOrSpecialVAT : "") {
                 case "02" -> InvoiceType.DIGITAL_INVOICE;
                 default -> InvoiceType.OTHER;
             };

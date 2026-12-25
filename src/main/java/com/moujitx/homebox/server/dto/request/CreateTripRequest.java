@@ -54,4 +54,6 @@ public class CreateTripRequest {
     private String extraData;
 
     private Long invoiceId;
+
+    private java.util.List<Long> pictureFileIds;
 }

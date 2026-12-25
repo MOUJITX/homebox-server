@@ -31,7 +31,7 @@ public class TripController {
 
     @PostMapping("/parse")
     public ResponseEntity<TripParseResponse> parseTripFile(@RequestParam("file") MultipartFile file) throws IOException {
-        return ResponseEntity.ok(tripParseService.parseFile(file.getBytes(), file.getOriginalFilename()));
+        return ResponseEntity.ok(tripParseService.parseUploadedFile(file));
     }
 
     @PostMapping("/parse-text")

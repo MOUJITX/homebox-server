@@ -31,6 +31,7 @@ public class InvoiceDetailResponse {
     private Long fileId;
     private String fileUrl;
     private String fileOriginalFilename;
+    private String fileContentType;
     private Long fileSize;
     private String previewImage;
     private List<InvoiceAttachmentResponse> attachments;
@@ -75,6 +76,7 @@ public class InvoiceDetailResponse {
             response.fileId = invoice.getFile().getId();
             response.fileUrl = OssUrlBuilder.build(invoice.getFile().getStoredFilename(), invoice.getFile().getOriginalFilename());
             response.fileOriginalFilename = invoice.getFile().getOriginalFilename();
+            response.fileContentType = invoice.getFile().getContentType();
             response.fileSize = invoice.getFile().getFileSize();
         }
 

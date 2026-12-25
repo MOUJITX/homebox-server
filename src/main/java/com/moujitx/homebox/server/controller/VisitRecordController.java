@@ -63,8 +63,13 @@ public class VisitRecordController {
 
     @PostMapping("/parse")
     public ResponseEntity<VisitRecordParseResponse> parse(@Valid @RequestBody ParseVisitRecordRequest request) {
-        VisitRecordParseResponse result = aiService.extractVisitRecordInfo(request.getText());
-        return ResponseEntity.ok(result);
+        return ResponseEntity.ok(service.parseText(request.getText()));
+    }
+
+    @PostMapping("/parse-images")
+    public ResponseEntity<VisitRecordParseResponse> parseImages(
+            @RequestParam("files") List<org.springframework.web.multipart.MultipartFile> files) {
+        return ResponseEntity.ok(service.parseImages(files));
     }
 
     @DeleteMapping("/{id}")

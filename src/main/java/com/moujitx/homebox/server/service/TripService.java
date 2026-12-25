@@ -27,6 +27,7 @@ public class TripService {
     private final TripRecordRepository tripRepository;
     private final TicketTemplateService templateService;
     private final TripPictureRepository pictureRepository;
+    private final TripPictureService tripPictureService;
     private final TripAttachmentRepository attachmentRepository;
     private final TripInvoiceRepository tripInvoiceRepository;
     private final InvoiceRepository invoiceRepository;
@@ -124,6 +125,14 @@ public class TripService {
 
         if (request.getInvoiceId() != null) {
             bindInvoice(saved.getId(), request.getInvoiceId());
+        }
+
+        if (request.getPictureFileIds() != null && !request.getPictureFileIds().isEmpty()) {
+            for (Long fileId : new java.util.LinkedHashSet<>(request.getPictureFileIds())) {
+                if (fileId != null) {
+                    tripPictureService.link(saved.getId(), fileId);
+                }
+            }
         }
 
         return buildDetailResponse(saved);
