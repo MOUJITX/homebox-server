@@ -70,7 +70,7 @@ public class TicketTemplateMcpToolProvider implements McpToolProvider, McpDelete
                                 .number("aspectRatio", "Canvas width/height ratio (0.3-4.0, default 1.5)")
                                 .string("backgroundColor", "Background hex color (e.g. #ffffff)")
                                 .integer("backgroundFileId", "Optional existing FileRecord ID for background image")
-                                .stringRequired("layoutConfig", "Serialized JSON layoutConfig containing version, baseWidth, background, customFields, and elements")
+                                .stringRequired("layoutConfig", "Serialized JSON layoutConfig containing version, baseWidth, background, customFields, and elements (supports text, qrcode, barcode, badges, divider, rect, arrow, and image with imageUrl/imageFileId/objectFit/opacity/borderRadius)")
                                 .string("description", "Optional template description")
                                 .bool("isDefault", "Whether to set as default template for this tripType")
                                 .build(),
@@ -103,7 +103,7 @@ public class TicketTemplateMcpToolProvider implements McpToolProvider, McpDelete
                                 .string("backgroundColor", "Background hex color")
                                 .integer("backgroundFileId", "Existing FileRecord ID for background image")
                                 .bool("clearBackgroundFile", "Set true to remove the custom background image")
-                                .string("layoutConfig", "Serialized JSON layoutConfig")
+                                .string("layoutConfig", "Serialized JSON layoutConfig (elements support text, qrcode, barcode, badges, divider, rect, arrow, and image with imageUrl/imageFileId/objectFit/opacity/borderRadius)")
                                 .string("description", "Template description")
                                 .bool("isDefault", "Whether to set as default template for this tripType")
                                 .build(),
