@@ -59,6 +59,9 @@ public interface TripRecordRepository extends JpaRepository<TripRecord, Long> {
     @Query("SELECT t.extraData FROM TripRecord t WHERE t.tripType = com.moujitx.homebox.server.enums.TripType.TRAIN AND t.extraData IS NOT NULL AND t.extraData <> ''")
     List<String> findTrainExtraDataList();
 
+    @Query("SELECT t.extraData FROM TripRecord t WHERE (:tripType IS NULL OR t.tripType = :tripType) AND t.extraData IS NOT NULL AND t.extraData <> ''")
+    List<String> findExtraDataList(@Param("tripType") TripType tripType);
+
     @Query("""
             SELECT t.tripType, COUNT(t), COALESCE(SUM(t.price), 0) FROM TripRecord t
             WHERE (:tripType IS NULL OR t.tripType = :tripType)

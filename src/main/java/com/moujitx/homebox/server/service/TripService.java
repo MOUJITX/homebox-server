@@ -247,7 +247,31 @@ public class TripService {
             }
         }
 
-        return new TripSuggestionsResponse(places, passengers, carriers, new ArrayList<>(checkingSet));
+        Map<String, Set<String>> extraFieldSets = new LinkedHashMap<>();
+        for (String extraJson : tripRepository.findExtraDataList(tripType)) {
+            try {
+                @SuppressWarnings("unchecked")
+                Map<String, Object> map = objectMapper.readValue(extraJson, Map.class);
+                for (Map.Entry<String, Object> entry : map.entrySet()) {
+                    String k = entry.getKey();
+                    Object v = entry.getValue();
+                    if (k == null || k.isBlank() || v == null) {
+                        continue;
+                    }
+                    if (v instanceof String || v instanceof Number || v instanceof Boolean) {
+                        String str = String.valueOf(v).trim();
+                        if (!str.isBlank()) {
+                            extraFieldSets.computeIfAbsent(k, ignored -> new LinkedHashSet<>()).add(str);
+                        }
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        Map<String, List<String>> extraFields = new LinkedHashMap<>();
+        extraFieldSets.forEach((k, v) -> extraFields.put(k, new ArrayList<>(v)));
+
+        return new TripSuggestionsResponse(places, passengers, carriers, new ArrayList<>(checkingSet), extraFields);
     }
 
     @Transactional(readOnly = true)
